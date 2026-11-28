@@ -17,7 +17,7 @@ interface SkillTreeCanvasProps {
 
 const TIER_HEIGHT = 148;
 const TOP_PAD = 72;
-const BOTTOM_PAD = 150;
+const BOTTOM_PAD = 230;
 const MAX_TIER = 6;
 const CANVAS_HEIGHT = TOP_PAD + MAX_TIER * TIER_HEIGHT + BOTTOM_PAD;
 
