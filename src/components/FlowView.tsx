@@ -12,7 +12,7 @@ import {
   stopSpeaking,
   unlockAudio,
 } from '../audio/soundEngine';
-import { generateChallenge } from '../challenges';
+import { generateChallenge, getChallengeTargetKey } from '../challenges';
 import { SKILL_MAP } from '../engine/curriculum';
 import { recordAttempt } from '../engine/fireEngine';
 import { type FlowContext, pickNextFlowItem } from '../engine/flowEngine';
@@ -124,9 +124,15 @@ export const FlowView: React.FC<FlowViewProps> = ({
   } | null>(null);
 
   const itemStartTimeRef = useRef<number>(Date.now());
-  const advanceTimerRef = useRef<number | null>(null);
+  const advanceTimersRef = useRef<number[]>([]);
+  const recentKeysRef = useRef<string[]>([getChallengeTargetKey(challenge)]);
   const profileRef = useRef<LearnerProfile>(profile);
   profileRef.current = profile;
+
+  const clearAdvanceTimers = () => {
+    for (const t of advanceTimersRef.current) window.clearTimeout(t);
+    advanceTimersRef.current = [];
+  };
 
   const currentSkill = SKILL_MAP[currentItem.skillId];
   const currentMasteryPct = Math.round(
@@ -147,7 +153,7 @@ export const FlowView: React.FC<FlowViewProps> = ({
 
     return () => {
       stopSpeaking();
-      if (advanceTimerRef.current) window.clearTimeout(advanceTimerRef.current);
+      clearAdvanceTimers();
     };
   }, [challenge.id]);
 
@@ -179,44 +185,46 @@ export const FlowView: React.FC<FlowViewProps> = ({
 
     onUpdateProfile(result.profile);
 
-    const praise = randomFinnishPraise();
-    if (result.newlyMastered) {
-      playMasteryFanfare(result.profile.soundEnabled);
-      speakSequence([praise, 'Opit uuden tähden!'], result.profile.voiceEnabled);
-      setCelebrationBanner({
-        text: `★ ${currentSkill?.title ?? 'Uusi tähti'}!`,
-        isMastery: true,
-      });
-    } else if (meta.mistakes === 0 && !result.wasSpamGuess) {
-      playSuccess(result.profile.soundEnabled);
-      speakText(praise, result.profile.voiceEnabled, 0.94);
-      setCelebrationBanner({ text: praise, isMastery: false });
-    } else {
-      // Solved after error-correction: gentle encouraging confirmation without fanfare inflation
-      playSuccess(result.profile.soundEnabled);
-      speakText(challenge.explanation, result.profile.voiceEnabled, 0.92);
-      setCelebrationBanner({ text: challenge.explanation, isMastery: false });
+    // Pre-pick next micro-task right away & warm its Finnish MP3s during celebration!
+    const nextCtxBase: FlowContext = {
+      domainFilter: flowCtx.domainFilter,
+      focusSkillId: flowCtx.focusSkillId,
+      stepIndex: flowCtx.stepIndex + 1,
+      recentSkillIds: [...flowCtx.recentSkillIds, currentItem.skillId].slice(-6),
+      recentModalities: [...flowCtx.recentModalities, modality].slice(-6),
+      pendingRemediationSkillId: result.weakestPrereqForRemediation,
+    };
+
+    const picked = pickNextFlowItem(result.profile, nextCtxBase);
+    const nextChallenge = generateChallenge(
+      picked.item.skillId,
+      picked.item.difficulty,
+      picked.item.preferredModality,
+      {
+        avoidKeys: new Set(recentKeysRef.current),
+        confusionContrast: picked.item.confusionContrast,
+      }
+    );
+    recentKeysRef.current = [
+      ...recentKeysRef.current,
+      getChallengeTargetKey(nextChallenge),
+    ].slice(-6);
+
+    if (result.profile.voiceEnabled) {
+      prefetchSpeech(collectChallengeAudio(nextChallenge), true);
     }
 
-    // Smoothly auto-advance straight into the next micro-task (zero "Continue ->" clicks!)
-    const delayMs = result.newlyMastered ? 1550 : 900;
-    advanceTimerRef.current = window.setTimeout(() => {
-      const nextCtxBase: FlowContext = {
-        domainFilter: flowCtx.domainFilter,
-        focusSkillId: flowCtx.focusSkillId,
-        stepIndex: flowCtx.stepIndex + 1,
-        recentSkillIds: [...flowCtx.recentSkillIds, currentItem.skillId].slice(-6),
-        recentModalities: [...flowCtx.recentModalities, modality].slice(-6),
-        pendingRemediationSkillId: result.weakestPrereqForRemediation,
-      };
+    // Speech-synced smooth auto-advance: waits for both min visual settle AND spoken feedback end!
+    const minDelayMs = result.newlyMastered ? 1200 : 660;
+    const maxDelayMs = result.newlyMastered ? 3100 : 2100;
+    let minElapsed = false;
+    let speechEnded = !result.profile.voiceEnabled;
+    let advanced = false;
 
-      const picked = pickNextFlowItem(result.profile, nextCtxBase);
-      const nextChallenge = generateChallenge(
-        picked.item.skillId,
-        picked.item.difficulty,
-        picked.item.preferredModality
-      );
-
+    const commitNext = () => {
+      if (advanced) return;
+      advanced = true;
+      clearAdvanceTimers();
       setFlowCtx({
         ...nextCtxBase,
         focusSkillId: picked.nextFocusSkillId,
@@ -224,7 +232,46 @@ export const FlowView: React.FC<FlowViewProps> = ({
       });
       setCurrentItem(picked.item);
       setChallenge(nextChallenge);
-    }, delayMs);
+    };
+
+    const maybeAdvance = () => {
+      if (minElapsed && speechEnded) {
+        const t = window.setTimeout(commitNext, 130);
+        advanceTimersRef.current.push(t);
+      }
+    };
+
+    const onSpeechDone = () => {
+      speechEnded = true;
+      maybeAdvance();
+    };
+
+    const praise = randomFinnishPraise();
+    if (result.newlyMastered) {
+      playMasteryFanfare(result.profile.soundEnabled);
+      speakSequence([praise, 'Opit uuden tähden!'], result.profile.voiceEnabled, onSpeechDone);
+      setCelebrationBanner({
+        text: `★ ${currentSkill?.title ?? 'Uusi tähti'}!`,
+        isMastery: true,
+      });
+    } else if (meta.mistakes === 0 && !result.wasSpamGuess) {
+      playSuccess(result.profile.soundEnabled);
+      speakText(praise, result.profile.voiceEnabled, 0.94, onSpeechDone);
+      setCelebrationBanner({ text: praise, isMastery: false });
+    } else {
+      // Solved after error-correction: gentle encouraging confirmation without fanfare inflation
+      playSuccess(result.profile.soundEnabled);
+      speakText(challenge.explanation, result.profile.voiceEnabled, 0.92, onSpeechDone);
+      setCelebrationBanner({ text: challenge.explanation, isMastery: false });
+    }
+
+    advanceTimersRef.current.push(
+      window.setTimeout(() => {
+        minElapsed = true;
+        maybeAdvance();
+      }, minDelayMs)
+    );
+    advanceTimersRef.current.push(window.setTimeout(commitNext, maxDelayMs));
   };
 
   return (
@@ -235,7 +282,7 @@ export const FlowView: React.FC<FlowViewProps> = ({
           type="button"
           className="btn-ghost icon-only"
           onClick={() => {
-            if (advanceTimerRef.current) window.clearTimeout(advanceTimerRef.current);
+            clearAdvanceTimers();
             stopSpeaking();
             onExit();
           }}
@@ -289,9 +336,10 @@ export const FlowView: React.FC<FlowViewProps> = ({
 
       {/* Distraction-Free Stage */}
       <main className={`quest-stage ${transitioning ? 'is-gliding' : ''}`}>
-        <h2 className="quest-prompt">{challenge.prompt}</h2>
+        <div key={challenge.id} className="flow-stage-card challenge-enter">
+          <h2 className="quest-prompt">{challenge.prompt}</h2>
 
-        <div className="manipulative-host">
+          <div className="manipulative-host">
           {challenge.kind === 'writing' && (
             <WritingCanvasView
               challenge={challenge}
@@ -415,10 +463,12 @@ export const FlowView: React.FC<FlowViewProps> = ({
               challenge={challenge}
               soundEnabled={profile.soundEnabled}
               voiceEnabled={profile.voiceEnabled}
+              scaffoldLevel={currentItem.scaffoldLevel}
               locked={transitioning}
               onSolve={handleSolve}
             />
           )}
+          </div>
         </div>
 
         {/* Brief floating sparkle celebration (auto-clears, zero click needed!) */}

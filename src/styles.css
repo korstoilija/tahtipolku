@@ -116,6 +116,29 @@ button:disabled {
   transition: opacity 0.28s ease;
 }
 
+.flow-stage-card {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+}
+
+.challenge-enter {
+  animation: challengeEnter 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes challengeEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 .auto-celebration-toast {
   position: fixed;
   left: 50%;
@@ -202,6 +225,43 @@ button:disabled {
   font-size: 1.8rem;
   font-weight: 900;
   color: var(--gold);
+}
+
+.writing-word-mask {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 1.75rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: var(--text-main);
+}
+
+.mask-blank {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--cyan-soft);
+  color: var(--cyan);
+  border-bottom: 3px solid var(--cyan);
+  animation: gentleBreathe 1.6s ease-in-out infinite;
+}
+
+.mask-blank.is-filled {
+  background: var(--emerald-soft);
+  color: var(--emerald);
+  border-bottom-color: var(--emerald);
+  animation: none;
+  transform: scale(1.12);
+}
+
+.writing-comet {
+  fill: var(--gold);
+  filter: drop-shadow(0 0 12px rgba(255, 209, 102, 0.95));
+  pointer-events: none;
 }
 
 .writing-slate {
@@ -306,6 +366,89 @@ button:disabled {
   background: rgba(255, 209, 102, 0.14);
   gap: 4px;
   transition: gap 0.28s ease, border-color 0.25s ease;
+}
+
+.slide-blend-track.show-glide-cue {
+  overflow: hidden;
+}
+
+.slide-blend-track.show-glide-cue::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -30%;
+  width: 34%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(92, 225, 230, 0.26),
+    rgba(255, 209, 102, 0.34),
+    transparent
+  );
+  pointer-events: none;
+  z-index: 1;
+  animation: glideShimmer 2.4s ease-in-out infinite;
+}
+
+@keyframes glideShimmer {
+  0% { left: -34%; opacity: 0; }
+  20% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { left: 102%; opacity: 0; }
+}
+
+/* ---------- Interactive Multiplication / Division Visual Array Scaffold ---------- */
+.scaffold-array-box {
+  width: 100%;
+  max-width: 440px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1.5px solid rgba(92, 225, 230, 0.28);
+}
+
+.scaffold-array-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1.5px solid transparent;
+  min-height: 36px;
+}
+
+.scaffold-array-row.is-lit {
+  background: rgba(255, 209, 102, 0.14);
+  border-color: rgba(255, 209, 102, 0.45);
+}
+
+.scaffold-row-stars {
+  font-size: clamp(0.95rem, 3.2vw, 1.35rem);
+  letter-spacing: 0.14em;
+  color: rgba(255, 255, 255, 0.38);
+  transition: color 0.2s ease;
+}
+
+.scaffold-array-row.is-lit .scaffold-row-stars {
+  color: var(--gold);
+  text-shadow: 0 0 12px rgba(255, 209, 102, 0.65);
+}
+
+.scaffold-row-sum {
+  min-width: 34px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--gold);
+  color: #161028;
+  font-size: 0.9rem;
+  font-weight: 900;
+  text-align: center;
 }
 
 .slide-track-rail {

@@ -248,6 +248,8 @@ export interface ChoiceChallenge extends BaseChallenge {
   visualBadge?: string;
   visualSubtext?: string;
   audioWord?: string;
+  /** Optional interactive multiplication/division star array (shown on scaffold or error!) */
+  visualArray?: { rows: number; cols: number; mode: 'multiply' | 'divide' };
   choices: Array<{
     id: string;
     label: string;
@@ -286,6 +288,8 @@ export interface WritingChallenge extends BaseChallenge {
   /** Optional context emoji + word (e.g. ☀️ + "aurinko") */
   contextEmoji?: string;
   contextWord?: string;
+  /** Optional missing-letter orthographic mapping display, e.g. "_ISSA" for K -> KISSA */
+  wordMask?: string;
   speakAudio?: string;
 }
 

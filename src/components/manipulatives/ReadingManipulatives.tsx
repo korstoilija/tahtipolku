@@ -87,7 +87,7 @@ export const PhonicsBlendView: React.FC<BaseProps & { challenge: PhonicsBlendCha
       {/* Continuous Finger-Slide Track */}
       <div
         ref={trackRef}
-        className={`slide-blend-track ${fused ? 'is-fused' : ''}`}
+        className={`slide-blend-track ${fused ? 'is-fused' : ''} ${litIdx === -1 ? 'show-glide-cue' : ''}`}
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId);
           lastSpokenIdx.current = -1;
@@ -357,22 +357,24 @@ export const MorphemeSnapView: React.FC<BaseProps & { challenge: MorphemeSnapCha
 // =========================================================================
 // 4. ERROR-CORRECTING CHOICE VIEW (Anti-Guessing + Instant Auto-Advance!)
 // =========================================================================
-export const ChoiceView: React.FC<BaseProps & { challenge: ChoiceChallenge }> = ({
-  challenge,
-  soundEnabled,
-  voiceEnabled,
-  locked,
-  onSolve,
-}) => {
+export const ChoiceView: React.FC<
+  BaseProps & { challenge: ChoiceChallenge; scaffoldLevel?: 0 | 1 | 2 }
+> = ({ challenge, soundEnabled, voiceEnabled, scaffoldLevel = 1, locked, onSolve }) => {
   const [wrongIds, setWrongIds] = useState<Set<string>>(() => new Set());
   const [firstConfusion, setFirstConfusion] = useState<string | null>(null);
   const [winId, setWinId] = useState<string | null>(null);
+  const [litRows, setLitRows] = useState<number>(0);
 
   useEffect(() => {
     setWrongIds(new Set());
     setFirstConfusion(null);
     setWinId(null);
+    setLitRows(0);
   }, [challenge.id]);
+
+  // Dynamic Visual Scaffolding: show multiplication/division star array on scaffoldLevel=2 OR after a mistake!
+  const showVisualArray =
+    Boolean(challenge.visualArray) && (scaffoldLevel === 2 || wrongIds.size > 0);
 
   return (
     <div className="manipulative-stack">
@@ -391,6 +393,32 @@ export const ChoiceView: React.FC<BaseProps & { challenge: ChoiceChallenge }> = 
           <div className="visual-badge-main">{challenge.visualBadge}</div>
           {challenge.audioWord && <Volume2 size={20} className="cyan-text" />}
         </button>
+      )}
+
+      {/* Conceptual Multiplication / Division Visual Array (Tap rows to skip-count!) */}
+      {showVisualArray && challenge.visualArray && (
+        <div className="scaffold-array-box">
+          {Array.from({ length: challenge.visualArray.rows }, (_, r) => {
+            const isLit = r < litRows || Boolean(winId);
+            const rowSum = (r + 1) * challenge.visualArray!.cols;
+            return (
+              <button
+                key={r}
+                type="button"
+                className={`scaffold-array-row ${isLit ? 'is-lit' : ''}`}
+                onClick={() => {
+                  playPop(soundEnabled, r + 1);
+                  setLitRows(r + 1);
+                }}
+              >
+                <span className="scaffold-row-stars">
+                  {'★'.repeat(challenge.visualArray!.cols)}
+                </span>
+                {isLit && <span className="scaffold-row-sum">{rowSum}</span>}
+              </button>
+            );
+          })}
+        </div>
       )}
 
       <div className={`choice-grid ${challenge.choices.length <= 3 ? `cols-${challenge.choices.length}` : 'cols-2'}`}>

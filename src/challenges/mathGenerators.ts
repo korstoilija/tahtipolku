@@ -505,8 +505,10 @@ export function generateMathChallenge(
       return {
         id: uid(skillId),
         skillId,
+        modality: 'recognize',
         kind: 'choice',
         visualBadge: `${a} × ${b} = ?`,
+        visualArray: { rows: a, cols: b, mode: 'multiply' },
         prompt: `Paljonko on ${a} × ${b}?`,
         spokenPrompt: 'Paljonko on tämä kertolasku?',
         choices: choices.map((n) => ({ id: String(n), label: String(n) })),
@@ -524,8 +526,10 @@ export function generateMathChallenge(
       return {
         id: uid(skillId),
         skillId,
+        modality: 'recognize',
         kind: 'choice',
         visualBadge: `${dividend} ÷ ${divisor} = ?`,
+        visualArray: { rows: divisor, cols: quotient, mode: 'divide' },
         prompt: `Paljonko on ${dividend} ÷ ${divisor}?`,
         spokenPrompt: 'Jaa tähdet tasan. Paljonko tulee yhteen ryhmään?',
         choices: choices.map((n) => ({ id: String(n), label: String(n) })),

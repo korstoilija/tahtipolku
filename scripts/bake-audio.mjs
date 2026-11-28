@@ -35,6 +35,7 @@ const ALL_WORDS = [
   'kana', 'mato', 'poro', 'nenä', 'sika',
   'leipä', 'tuoli', 'maito', 'hattu', 'tuuli', 'saari', 'kaali', 'uuni', 'ruusu',
   'kameli', 'lamppu', 'karhu', 'pilvi', 'sormi', 'tuli',
+  'matto', 'kisa', 'palo', 'takka', 'katto', 'sataa', 'muta',
   'lumiukko', 'sateenkaari', 'jääkarhu', 'auringonkukka', 'puutarha',
   'talossa', 'metsästä', 'pöydällä', 'kirjasto', 'iloinen', 'valoisa',
   'ystävällinen', 'kotitalo', 'lumihiutale',
@@ -97,6 +98,11 @@ const PHRASES = [
   ...['A', 'I', 'O', 'U', 'E', 'S', 'N', 'T', 'L', 'M', 'K', 'P', 'R', 'V', 'H', 'J', 'Ä', 'Ö', 'Y', 'D', 'G', 'B', 'F', 'C', 'W'].map(
     (ch) => `Piirrä kirjain ${ch}!`
   ),
+  ...[
+    'aurinko', 'ilmapallo', 'omena', 'uuni', 'elefantti', 'sieni', 'nalle', 'talo',
+    'lintu', 'mansikka', 'kissa', 'pallo', 'raketti', 'vene', 'hiiri', 'juna',
+    'ämpäri', 'ötökkä', 'yö', 'kala', 'mato',
+  ].map((w) => `Piirrä puuttuva kirjain: ${w}!`),
   'Valitse sopiva palikka, jotta palkki täyttyy!',
   'Valitse palikka, joka täyttää tyhjän kohdan!',
   'Rakenna palkki samanlaisista paloista!',
@@ -235,8 +241,10 @@ const PHRASES = [
     'tähti', 'lintu', 'lamppu', 'karhu', 'pilvi', 'sormi',
   ].map((w) => `Rakenna sana ${w}!`),
 
-  // Short vs long vowel
-  ...['tuli', 'tuuli', 'mato', 'kukka', 'sika'].map((w) => `Etsi sana ${w}!`),
+  // Short vs long vowel (12 Finnish phonemic quantity contrast items)
+  ...['tuli', 'tuuli', 'mato', 'matto', 'kukka', 'sika', 'kissa', 'pallo', 'takka', 'katto', 'sataa', 'muta'].map(
+    (w) => `Etsi sana ${w}!`
+  ),
 
   // Compounds, Syllable Split, Prefixes, Suffixes, Roots
   'Rakenna yhdyssana lumiukko',

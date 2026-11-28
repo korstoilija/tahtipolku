@@ -192,6 +192,10 @@ export const App: React.FC = () => {
             }));
           }}
           onUpdateProfile={updateActiveProfile}
+          onQuickStartAdvanced={() => {
+            setShowLab(false);
+            startFlow(null, 'all');
+          }}
           onClose={() => setShowLab(false)}
         />
       )}

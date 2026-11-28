@@ -272,8 +272,11 @@ export function prefetchSpeech(texts: Array<string | undefined>, enabled = true)
   });
 }
 
-function fallbackWebSpeech(text: string, rate = 0.9) {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+function fallbackWebSpeech(text: string, rate = 0.9, onEnded?: () => void) {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+    onEnded?.();
+    return;
+  }
   try {
     window.speechSynthesis.cancel();
     const utter = new SpeechSynthesisUtterance(text);
@@ -285,9 +288,13 @@ function fallbackWebSpeech(text: string, rate = 0.9) {
     utter.lang = 'fi-FI';
     utter.rate = rate;
     utter.pitch = 1.03;
+    if (onEnded) {
+      utter.onend = onEnded;
+      utter.onerror = onEnded;
+    }
     window.speechSynthesis.speak(utter);
   } catch {
-    // ignore
+    onEnded?.();
   }
 }
 
@@ -317,8 +324,16 @@ function getCachedBufferSync(text: string, voice: FinnishVoiceId): AudioBuffer |
   return bufferCache.get(key);
 }
 
-export function speakText(text: string, enabled = true, rate = 0.9) {
-  if (!enabled || !text.trim() || typeof window === 'undefined') return;
+export function speakText(
+  text: string,
+  enabled = true,
+  rate = 0.9,
+  onEnded?: () => void
+) {
+  if (!enabled || !text.trim() || typeof window === 'undefined') {
+    onEnded?.();
+    return;
+  }
 
   stopSpeaking();
   const gen = speechGeneration;
@@ -327,14 +342,13 @@ export function speakText(text: string, enabled = true, rate = 0.9) {
   const ctx = getAudioContext();
 
   if (!ctx) {
-    fallbackWebSpeech(clean, rate);
+    fallbackWebSpeech(clean, rate, onEnded);
     return;
   }
 
-  // True 0ms synchronous path!
   const cached = getCachedBufferSync(clean, voice);
   if (cached) {
-    startBufferNow(ctx, cached);
+    startBufferNow(ctx, cached, onEnded);
     return;
   }
 
@@ -344,16 +358,23 @@ export function speakText(text: string, enabled = true, rate = 0.9) {
   void fetchDecodedAudio(clean, voice, controller.signal, true).then((buffer) => {
     if (gen !== speechGeneration) return;
     if (!buffer) {
-      fallbackWebSpeech(clean, rate);
+      fallbackWebSpeech(clean, rate, onEnded);
       return;
     }
-    startBufferNow(ctx, buffer);
+    startBufferNow(ctx, buffer, onEnded);
   });
 }
 
-export function speakSequence(texts: string[], enabled = true) {
+export function speakSequence(
+  texts: string[],
+  enabled = true,
+  onEnded?: () => void
+) {
   const cleaned = texts.map((t) => t.trim()).filter(Boolean);
-  if (!enabled || cleaned.length === 0 || typeof window === 'undefined') return;
+  if (!enabled || cleaned.length === 0 || typeof window === 'undefined') {
+    onEnded?.();
+    return;
+  }
 
   stopSpeaking();
   const gen = speechGeneration;
@@ -361,7 +382,7 @@ export function speakSequence(texts: string[], enabled = true) {
   const ctx = getAudioContext();
 
   if (!ctx) {
-    fallbackWebSpeech(cleaned.join(' '));
+    fallbackWebSpeech(cleaned.join(' '), 0.9, onEnded);
     return;
   }
 
@@ -374,7 +395,11 @@ export function speakSequence(texts: string[], enabled = true) {
   });
 
   const playIdx = (i: number) => {
-    if (gen !== speechGeneration || i >= cleaned.length) return;
+    if (gen !== speechGeneration) return;
+    if (i >= cleaned.length) {
+      onEnded?.();
+      return;
+    }
     const sync = getCachedBufferSync(cleaned[i], voice);
     if (sync) {
       startBufferNow(ctx, sync, () => playIdx(i + 1));

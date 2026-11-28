@@ -142,18 +142,77 @@ const CLUSTER_WORDS: FiWordSpec[] = [
   { word: 'sormi', emoji: '☝️', tiles: [{ g: 'sor', say: 'sor' }, { g: 'mi', say: 'mi' }] },
 ];
 
+// Missing-letter orthographic writing specs (Connects letter drawing directly to real words!)
+export const MISSING_LETTER_WORDS: Record<string, { word: string; mask: string; emoji: string }> = {
+  a: { word: 'aurinko', mask: '_URINKO', emoji: '☀️' },
+  i: { word: 'ilmapallo', mask: '_LMAPALLO', emoji: '🎈' },
+  o: { word: 'omena', mask: '_MENA', emoji: '🍎' },
+  u: { word: 'uuni', mask: '_UNI', emoji: '🔥' },
+  e: { word: 'elefantti', mask: '_LEFANTTI', emoji: '🐘' },
+  s: { word: 'sieni', mask: '_IENI', emoji: '🍄' },
+  n: { word: 'nalle', mask: '_ALLE', emoji: '🧸' },
+  t: { word: 'talo', mask: '_ALO', emoji: '🏠' },
+  l: { word: 'lintu', mask: '_INTU', emoji: '🐦' },
+  m: { word: 'mansikka', mask: '_ANSIKKA', emoji: '🍓' },
+  k: { word: 'kissa', mask: '_ISSA', emoji: '🐱' },
+  p: { word: 'pallo', mask: '_ALLO', emoji: '⚽' },
+  r: { word: 'raketti', mask: '_AKETTI', emoji: '🚀' },
+  v: { word: 'vene', mask: '_ENE', emoji: '⛵' },
+  h: { word: 'hiiri', mask: '_IIRI', emoji: '🐭' },
+  j: { word: 'juna', mask: '_UNA', emoji: '🚂' },
+  ä: { word: 'ämpäri', mask: '_MPÄRI', emoji: '🪣' },
+  ö: { word: 'ötökkä', mask: '_TÖKKÄ', emoji: '🐞' },
+  y: { word: 'yö', mask: '_Ö', emoji: '🌙' },
+};
+
+const SPELL_WRITE_ITEMS = [
+  { glyph: 'K', word: 'kissa', mask: '_ISSA', emoji: '🐱' },
+  { glyph: 'T', word: 'talo', mask: '_ALO', emoji: '🏠' },
+  { glyph: 'K', word: 'kala', mask: '_ALA', emoji: '🐟' },
+  { glyph: 'P', word: 'pallo', mask: '_ALLO', emoji: '⚽' },
+  { glyph: 'J', word: 'juna', mask: '_UNA', emoji: '🚂' },
+  { glyph: 'V', word: 'vene', mask: '_ENE', emoji: '⛵' },
+  { glyph: 'S', word: 'sieni', mask: '_IENI', emoji: '🍄' },
+  { glyph: 'N', word: 'nalle', mask: '_ALLE', emoji: '🧸' },
+  { glyph: 'L', word: 'lintu', mask: '_INTU', emoji: '🐦' },
+  { glyph: 'M', word: 'mato', mask: '_ATO', emoji: '🪱' },
+  { glyph: 'H', word: 'hiiri', mask: '_IIRI', emoji: '🐭' },
+];
+
 function makeLetterSetChallenge(
   skillId: string,
   letters: string[],
   difficulty: 1 | 2 | 3,
-  preferredModality?: Modality
+  preferredModality?: Modality,
+  confusionContrast?: { expected: string; distractor: string }
 ): Challenge {
-  const target = pick(letters);
+  const hasConfusionTarget =
+    Boolean(confusionContrast) && letters.includes(confusionContrast!.expected);
+  const target = hasConfusionTarget ? confusionContrast!.expected : pick(letters);
   const info = FI_LETTERS[target];
   const upper = target.toUpperCase();
 
-  // Karin James fMRI-backed Freehand Letter Drawing!
+  // Karin James fMRI-backed Freehand Letter Drawing (+ Missing-Letter Orthographic Writing!)
   if (preferredModality === 'write') {
+    const missingSpec = MISSING_LETTER_WORDS[target];
+    if (missingSpec && (difficulty >= 2 || Math.random() < 0.5)) {
+      return {
+        id: uid(skillId),
+        skillId,
+        modality: 'write',
+        kind: 'writing',
+        targetGlyph: upper,
+        contextEmoji: missingSpec.emoji,
+        contextWord: missingSpec.word,
+        wordMask: missingSpec.mask,
+        speakAudio: `Piirrä puuttuva kirjain: ${missingSpec.word}!`,
+        prompt: 'Piirrä puuttuva kirjain!',
+        spokenPrompt: `Piirrä puuttuva kirjain: ${missingSpec.word}!`,
+        hint: `Kirjain ${upper}`,
+        explanation: `${missingSpec.word}!`,
+      };
+    }
+
     return {
       id: uid(skillId),
       skillId,
@@ -170,9 +229,23 @@ function makeLetterSetChallenge(
     };
   }
 
-  // Adaptive choice count (Ekapeli research: start with 2-3, scale to 4!)
+  // Adaptive choice count (Ekapeli research: start with 3, scale to 4; inject confusion contrast!)
   const choiceCount = difficulty === 1 ? 3 : 4;
-  const distractors = shuffle(letters.filter((l) => l !== target)).slice(0, choiceCount - 1);
+  const distractorPool = letters.filter((l) => l !== target);
+  const pinnedDistractor =
+    hasConfusionTarget &&
+    confusionContrast!.distractor !== target &&
+    distractorPool.includes(confusionContrast!.distractor)
+      ? confusionContrast!.distractor
+      : null;
+
+  const restDistractors = shuffle(
+    distractorPool.filter((l) => l !== pinnedDistractor)
+  ).slice(0, choiceCount - 1 - (pinnedDistractor ? 1 : 0));
+  const distractors = pinnedDistractor
+    ? [pinnedDistractor, ...restDistractors]
+    : restDistractors;
+
   const choices = shuffle([target, ...distractors]).map((l) => ({
     id: l,
     label: l.toUpperCase(),
@@ -250,7 +323,8 @@ function makeBuildFromPool(skillId: string, pool: FiWordSpec[], distractorSyllab
 export function generateReadingChallenge(
   skillId: string,
   difficulty: 1 | 2 | 3,
-  preferredModality?: Modality
+  preferredModality?: Modality,
+  confusionContrast?: { expected: string; distractor: string }
 ): Challenge {
   switch (skillId) {
     case 'r-rhymes': {
@@ -321,34 +395,64 @@ export function generateReadingChallenge(
     }
 
     case 'r-satpin':
-      return makeLetterSetChallenge(skillId, ['a', 'i', 'o', 'u', 'e'], difficulty, preferredModality);
+      return makeLetterSetChallenge(skillId, ['a', 'i', 'o', 'u', 'e'], difficulty, preferredModality, confusionContrast);
     case 'r-mdgock':
-      return makeLetterSetChallenge(skillId, ['s', 'n', 't', 'l', 'm', 'k'], difficulty, preferredModality);
+      return makeLetterSetChallenge(skillId, ['s', 'n', 't', 'l', 'm', 'k'], difficulty, preferredModality, confusionContrast);
     case 'r-eurhb':
-      return makeLetterSetChallenge(skillId, ['p', 'r', 'v', 'h', 'j', 'ä', 'ö', 'y'], difficulty, preferredModality);
+      return makeLetterSetChallenge(skillId, ['p', 'r', 'v', 'h', 'j', 'ä', 'ö', 'y'], difficulty, preferredModality, confusionContrast);
     case 'r-vwxyz':
-      return makeLetterSetChallenge(skillId, ['d', 'g', 'b', 'f', 'c', 'w'], difficulty, preferredModality);
+      return makeLetterSetChallenge(skillId, ['d', 'g', 'b', 'f', 'c', 'w'], difficulty, preferredModality, confusionContrast);
 
     case 'r-cvc-blend':
       return preferredModality === 'build'
         ? makeBuildFromPool(skillId, TWO_SYLLABLE_WORDS, ['sa', 'mi', 'ko', 'pu', 'li', 'no'])
         : makeBlendFromPool(skillId, TWO_SYLLABLE_WORDS, difficulty);
 
-    case 'r-cvc-spell':
+    case 'r-cvc-spell': {
+      if (preferredModality === 'write') {
+        const spec = pick(SPELL_WRITE_ITEMS);
+        return {
+          id: uid(skillId),
+          skillId,
+          modality: 'write',
+          kind: 'writing',
+          targetGlyph: spec.glyph,
+          contextEmoji: spec.emoji,
+          contextWord: spec.word,
+          wordMask: spec.mask,
+          speakAudio: `Piirrä puuttuva kirjain: ${spec.word}!`,
+          prompt: 'Piirrä puuttuva kirjain!',
+          spokenPrompt: `Piirrä puuttuva kirjain: ${spec.word}!`,
+          hint: `Kirjain ${spec.glyph}`,
+          explanation: `${spec.word}!`,
+        };
+      }
       return makeBuildFromPool(skillId, TWO_SYLLABLE_WORDS, ['sa', 'mi', 'ko', 'pu', 'li', 'no']);
+    }
 
     case 'r-short-vowels': {
       const pairs = [
         { target: { word: 'tuli', emoji: '🔥' }, opts: ['tuli', 'tuuli', 'tulli'] },
         { target: { word: 'tuuli', emoji: '💨' }, opts: ['tuli', 'tuuli', 'tulli'] },
         { target: { word: 'mato', emoji: '🪱' }, opts: ['mato', 'matto', 'maato'] },
+        { target: { word: 'matto', emoji: '🧶' }, opts: ['mato', 'matto', 'maato'] },
         { target: { word: 'kukka', emoji: '🌸' }, opts: ['kuka', 'kukka', 'kuukka'] },
         { target: { word: 'sika', emoji: '🐷' }, opts: ['sika', 'siika', 'sikka'] },
+        { target: { word: 'kissa', emoji: '🐱' }, opts: ['kisa', 'kissa', 'kiissa'] },
+        { target: { word: 'pallo', emoji: '⚽' }, opts: ['palo', 'pallo', 'paalo'] },
+        { target: { word: 'takka', emoji: '🪵' }, opts: ['taka', 'takka', 'taakka'] },
+        { target: { word: 'katto', emoji: '🏠' }, opts: ['kato', 'katto', 'kaatto'] },
+        { target: { word: 'sataa', emoji: '🌧️' }, opts: ['sata', 'sataa', 'saata'] },
+        { target: { word: 'muta', emoji: '🟤' }, opts: ['muta', 'mutta', 'muuta'] },
       ];
-      const item = pick(pairs);
+      const matched = confusionContrast
+        ? pairs.find((p) => p.target.word === confusionContrast.expected)
+        : undefined;
+      const item = matched ?? pick(pairs);
       return {
         id: uid(skillId),
         skillId,
+        modality: 'recognize',
         kind: 'choice',
         visualBadge: item.target.emoji,
         audioWord: item.target.word,

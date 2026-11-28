@@ -27,6 +27,30 @@ function toSvgPath(stroke: Stroke): string {
     .join(' ');
 }
 
+function interpolateTemplatePoint(strokes: Stroke[], progress01: number): Point | null {
+  if (strokes.length === 0) return null;
+  const flatSegments: Array<{ a: Point; b: Point; len: number }> = [];
+  let total = 0;
+  for (const st of strokes) {
+    for (let i = 1; i < st.length; i++) {
+      const len = Math.hypot(st[i].x - st[i - 1].x, st[i].y - st[i - 1].y);
+      flatSegments.push({ a: st[i - 1], b: st[i], len });
+      total += len;
+    }
+  }
+  if (total === 0) return strokes[0][0] ?? null;
+  let target = progress01 * total;
+  for (const seg of flatSegments) {
+    if (target <= seg.len) {
+      const t = seg.len > 0 ? target / seg.len : 0;
+      return { x: seg.a.x + (seg.b.x - seg.a.x) * t, y: seg.a.y + (seg.b.y - seg.a.y) * t };
+    }
+    target -= seg.len;
+  }
+  const last = flatSegments[flatSegments.length - 1];
+  return last ? last.b : null;
+}
+
 export const WritingCanvasView: React.FC<WritingCanvasProps> = ({
   challenge,
   soundEnabled,
@@ -39,14 +63,36 @@ export const WritingCanvasView: React.FC<WritingCanvasProps> = ({
   const [activeStroke, setActiveStroke] = useState<Stroke | null>(null);
   const [status, setStatus] = useState<'drawing' | 'messy' | 'passed'>('drawing');
   const [mistakes, setMistakes] = useState(0);
+  const [cometPt, setCometPt] = useState<Point | null>(null);
 
   const svgRef = useRef<SVGSVGElement | null>(null);
   const evalTimerRef = useRef<number | null>(null);
 
   const glyph = challenge.targetGlyph.toUpperCase();
   const template = GLYPH_TEMPLATES[glyph] ?? [];
-  // Stage 0 = true freehand blank slate (Karin James fMRI!)
   const isFreehand = scaffoldLevel === 0;
+
+  // Animated stardust comet shows proper stroke direction before child starts drawing!
+  useEffect(() => {
+    if (scaffoldLevel < 1 || strokes.length > 0 || activeStroke || template.length === 0) {
+      setCometPt(null);
+      return;
+    }
+    let rafId = 0;
+    const start = performance.now();
+    const duration = 1750;
+    const tick = (now: number) => {
+      const p = ((now - start) % (duration + 550)) / duration;
+      if (p <= 1) {
+        setCometPt(interpolateTemplatePoint(template, p));
+      } else {
+        setCometPt(template[0]?.[0] ?? null);
+      }
+      rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [challenge.id, scaffoldLevel, strokes.length, activeStroke]);
 
   useEffect(() => {
     setStrokes([]);
@@ -91,7 +137,6 @@ export const WritingCanvasView: React.FC<WritingCanvasProps> = ({
     setStrokes(nextStrokes);
     setActiveStroke(null);
 
-    // Wait briefly so multi-stroke letters (A, E, K, T, 4) can add their next stroke seamlessly
     evalTimerRef.current = window.setTimeout(() => {
       const res = evaluateGlyphDrawing(glyph, nextStrokes, isFreehand);
       if (res.passed) {
@@ -103,18 +148,16 @@ export const WritingCanvasView: React.FC<WritingCanvasProps> = ({
         window.setTimeout(() => {
           setStrokes([]);
           setStatus('drawing');
-        }, 650);
+        }, 620);
       }
-    }, 520);
+    }, 480);
   };
-
-  const firstPt = template[0]?.[0];
 
   return (
     <div className="manipulative-stack">
-      {/* Compact context badge (emoji + model glyph in freehand mode!) */}
+      {/* Context badge: emoji + missing-letter word mask (e.g. 🐱 _ISSA) or model glyph */}
       <div className="writing-header-row">
-        {challenge.contextEmoji && (
+        {(challenge.contextEmoji || challenge.wordMask || isFreehand) && (
           <button
             type="button"
             className="writing-context-pill"
@@ -126,20 +169,38 @@ export const WritingCanvasView: React.FC<WritingCanvasProps> = ({
               )
             }
           >
-            <span className="writing-ctx-emoji">{challenge.contextEmoji}</span>
-            {isFreehand && <span className="writing-model-glyph">{glyph}</span>}
+            {challenge.contextEmoji && (
+              <span className="writing-ctx-emoji">{challenge.contextEmoji}</span>
+            )}
+            {challenge.wordMask ? (
+              <span className="writing-word-mask">
+                {challenge.wordMask.split('').map((ch, idx) =>
+                  ch === '_' ? (
+                    <span
+                      key={idx}
+                      className={`mask-blank ${status === 'passed' ? 'is-filled' : ''}`}
+                    >
+                      {status === 'passed' ? glyph : '_'}
+                    </span>
+                  ) : (
+                    <span key={idx}>{ch}</span>
+                  )
+                )}
+              </span>
+            ) : (
+              isFreehand && <span className="writing-model-glyph">{glyph}</span>
+            )}
             <Volume2 size={16} className="cyan-text" />
           </button>
         )}
-        {!challenge.contextEmoji && isFreehand && (
-          <div className="writing-context-pill">
-            <span className="writing-model-glyph">{glyph}</span>
-          </div>
-        )}
       </div>
 
-      {/* Luminous Starlight Drawing Slate */}
-      <div className={`writing-slate ${status === 'passed' ? 'is-passed' : ''} ${status === 'messy' ? 'is-messy' : ''}`}>
+      {/* Starlight Drawing Slate */}
+      <div
+        className={`writing-slate ${status === 'passed' ? 'is-passed' : ''} ${
+          status === 'messy' ? 'is-messy' : ''
+        }`}
+      >
         <svg
           ref={svgRef}
           className="writing-svg"
@@ -149,7 +210,6 @@ export const WritingCanvasView: React.FC<WritingCanvasProps> = ({
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
         >
-          {/* Soft baseline */}
           <line
             x1={24}
             y1={SIZE * 0.88}
@@ -158,7 +218,7 @@ export const WritingCanvasView: React.FC<WritingCanvasProps> = ({
             className="writing-baseline"
           />
 
-          {/* Fading scaffold guide (Level 2 = soft guide + start pulse, Level 1 = faint ghost, Level 0 = BLANK!) */}
+          {/* Fading scaffold guide (2 = guide + animated comet, 1 = faint ghost + comet, 0 = BLANK!) */}
           {scaffoldLevel >= 1 &&
             template.map((st, idx) => (
               <path
@@ -168,16 +228,15 @@ export const WritingCanvasView: React.FC<WritingCanvasProps> = ({
               />
             ))}
 
-          {scaffoldLevel >= 1 && firstPt && strokes.length === 0 && !activeStroke && (
+          {cometPt && (
             <circle
-              cx={(firstPt.x / 100) * SIZE}
-              cy={(firstPt.y / 100) * SIZE}
-              r={10}
-              className="writing-start-dot"
+              cx={(cometPt.x / 100) * SIZE}
+              cy={(cometPt.y / 100) * SIZE}
+              r={11}
+              className="writing-comet"
             />
           )}
 
-          {/* Child's glowing stardust ink */}
           {strokes.map((st, idx) => (
             <path key={`s-${idx}`} d={toSvgPath(st)} className="writing-ink" />
           ))}

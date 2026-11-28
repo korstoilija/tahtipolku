@@ -7,7 +7,7 @@ import {
 } from '../components/manipulatives/glyphTemplates';
 import { SKILLS } from '../engine/curriculum';
 import type { Modality } from '../engine/types';
-import { generateChallenge } from './index';
+import { generateChallenge, getChallengeTargetKey } from './index';
 
 const MANIFEST_PATH = path.resolve(process.cwd(), 'public/audio/manifest.json');
 const MODALITIES: Array<Modality | undefined> = [
@@ -112,5 +112,30 @@ describe('100% Finnish Offline Audio Coverage, Grammar & Writing Audit', () => {
       })),
     ];
     expect(evaluateGlyphDrawing('A', scribble, false).passed).toBe(false);
+  });
+
+  it('enforces anti-repeat keys, confusion contrast targeting, and multiplication visual arrays', () => {
+    const first = generateChallenge('r-short-vowels', 2, 'recognize');
+    const firstKey = getChallengeTargetKey(first);
+    const second = generateChallenge('r-short-vowels', 2, 'recognize', {
+      avoidKeys: new Set([firstKey]),
+    });
+    expect(getChallengeTargetKey(second)).not.toBe(firstKey);
+
+    const contrasted = generateChallenge('r-mdgock', 2, 'recognize', {
+      confusionContrast: { expected: 'm', distractor: 'n' },
+    });
+    expect(contrasted.kind).toBe('choice');
+    if (contrasted.kind === 'choice') {
+      expect(contrasted.answerId).toBe('m');
+      expect(contrasted.choices.some((c) => c.id === 'n')).toBe(true);
+    }
+
+    const mult = generateChallenge('m-mult-core', 1, 'recognize');
+    expect(mult.kind).toBe('choice');
+    if (mult.kind === 'choice') {
+      expect(mult.visualArray).toBeDefined();
+      expect(mult.visualArray!.rows * mult.visualArray!.cols).toBe(Number(mult.answerId));
+    }
   });
 });

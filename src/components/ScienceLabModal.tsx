@@ -17,8 +17,28 @@ interface ScienceLabModalProps {
   onSelectProfile: (id: string) => void;
   onAddProfile: (profile: LearnerProfile) => void;
   onUpdateProfile: (profile: LearnerProfile) => void;
+  onQuickStartAdvanced?: () => void;
   onClose: () => void;
 }
+
+const FOUNDATION_SKILL_IDS = [
+  'm-subitize',
+  'm-count-10',
+  'm-compare-10',
+  'm-make-5',
+  'm-make-10',
+  'm-add-10',
+  'm-sub-10',
+  'm-place-value',
+  'm-add-20',
+  'r-rhymes',
+  'r-first-sound',
+  'r-syllables',
+  'r-satpin',
+  'r-mdgock',
+  'r-eurhb',
+  'r-vwxyz',
+];
 
 const AVATARS = ['🦊', '🦉', '🚀', '🐼', '🦁', '🐙', '🦄', '🌟'];
 
@@ -28,6 +48,7 @@ export const ScienceLabModal: React.FC<ScienceLabModalProps> = ({
   onSelectProfile,
   onAddProfile,
   onUpdateProfile,
+  onQuickStartAdvanced,
   onClose,
 }) => {
   const [newName, setNewName] = useState('');
@@ -65,11 +86,34 @@ export const ScienceLabModal: React.FC<ScienceLabModalProps> = ({
       nextSkills[skillId] = {
         ...(existing ?? createEmptySkillProgress(skillId, nowMs)),
         mastery: 0.92,
-        stabilityDays: 5,
+        stabilityDays: 7,
         lastReviewedAt: nowMs,
+        inferredFromDiagnostic: true,
       };
     }
     onUpdateProfile({ ...activeProfile, skills: nextSkills });
+  };
+
+  const applyFoundationPresetAndStart = () => {
+    const nextSkills = { ...activeProfile.skills };
+    for (const id of FOUNDATION_SKILL_IDS) {
+      const existing = nextSkills[id];
+      if (!existing || existing.mastery < 0.88 || !existing.inferredFromDiagnostic) {
+        nextSkills[id] = {
+          ...(existing ?? createEmptySkillProgress(id, nowMs)),
+          mastery: 0.91,
+          stabilityDays: 7,
+          lastReviewedAt: nowMs,
+          inferredFromDiagnostic: true,
+        };
+      }
+    }
+    onUpdateProfile({ ...activeProfile, skills: nextSkills });
+    if (onQuickStartAdvanced) {
+      onQuickStartAdvanced();
+    } else {
+      onClose();
+    }
   };
 
   const handleCreateProfile = (e: React.FormEvent) => {
@@ -151,11 +195,20 @@ export const ScienceLabModal: React.FC<ScienceLabModalProps> = ({
                 <div className="sim-head">
                   <Zap size={18} className="emerald-text" />
                   <div>
-                    <strong>Vahvistettu osaaminen & Sekaannukset</strong>
+                    <strong>Vahvistettu osaaminen & Nopea hyppy</strong>
                     <p>
-                      Nopea vahvistus nostaa lapsen heti tuttujen taitojen ohi tavuihin, sanoihin ja kertolaskuun (2 sujuvaa oikeaa peräkkäin).
+                      Nopea vahvistus nostaa lapsen 2 sujuvalla vastauksella tuttujen taitojen ohi — tai voit merkitä kirjaimet, numerot ja peruslaskut heti hallituiksi ja siirtyä suoraan tavuihin, kirjoittamiseen ja kertolaskuun!
                     </p>
                   </div>
+                </div>
+                <div className="control-row">
+                  <button
+                    type="button"
+                    className="btn-primary"
+                    onClick={applyFoundationPresetAndStart}
+                  >
+                    <Zap size={16} /> Aloita suoraan: Tavut &amp; Kertolasku
+                  </button>
                 </div>
                 {(activeProfile.confusions?.length ?? 0) > 0 ? (
                   <div className="fire-log-list">

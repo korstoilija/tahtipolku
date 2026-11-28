@@ -80,7 +80,11 @@ function pickModalityForSkill(
     return lastMod === 'blend' ? 'build' : 'blend';
   }
 
-  if (skillId === 'r-cvc-spell' || skillId === 'r-compounds' || skillId === 'r-prefixes' || skillId === 'r-suffixes' || skillId === 'r-roots') {
+  if (skillId === 'r-cvc-spell') {
+    return lastMod === 'build' ? 'write' : 'build';
+  }
+
+  if (skillId === 'r-compounds' || skillId === 'r-prefixes' || skillId === 'r-suffixes' || skillId === 'r-roots') {
     return 'build';
   }
 
