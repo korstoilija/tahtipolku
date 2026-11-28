@@ -1,0 +1,646 @@
+import type { Challenge } from '../engine/types';
+
+function randInt(min: number, max: number): number {
+  return Math.floor(Math.random() * (max - min + 1)) + min;
+}
+
+function pick<T>(arr: T[]): T {
+  return arr[Math.floor(Math.random() * arr.length)];
+}
+
+function shuffle<T>(arr: T[]): T[] {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function uniqueNumberChoices(answer: number, count: number, minVal = 0, maxVal = 100): number[] {
+  const set = new Set<number>([answer]);
+  const offsets = shuffle([-3, -2, -1, 1, 2, 3, -4, 4, -5, 5, -10, 10]);
+  for (const off of offsets) {
+    if (set.size >= count) break;
+    const candidate = answer + off;
+    if (candidate >= minVal && candidate <= maxVal) {
+      set.add(candidate);
+    }
+  }
+  while (set.size < count) {
+    set.add(randInt(minVal, Math.max(minVal + count, maxVal)));
+  }
+  return shuffle(Array.from(set));
+}
+
+function fiStars(n: number): string {
+  return n === 1 ? '1 tähti' : `${n} tähteä`;
+}
+
+function fiSteps(n: number): string {
+  return n === 1 ? '1 askel' : `${n} askelta`;
+}
+
+function fiPieces(n: number): string {
+  return n === 1 ? '1 pala' : `${n} palaa`;
+}
+
+const GENITIVE_STEP: Record<number, string> = {
+  2: 'kahden',
+  3: 'kolmen',
+  4: 'neljän',
+  5: 'viiden',
+  10: 'kymmenen',
+};
+
+const CANONICAL_DOTS: Record<number, Array<{ x: number; y: number }>> = {
+  1: [{ x: 50, y: 50 }],
+  2: [
+    { x: 30, y: 50 },
+    { x: 70, y: 50 },
+  ],
+  3: [
+    { x: 50, y: 26 },
+    { x: 28, y: 70 },
+    { x: 72, y: 70 },
+  ],
+  4: [
+    { x: 30, y: 30 },
+    { x: 70, y: 30 },
+    { x: 30, y: 70 },
+    { x: 70, y: 70 },
+  ],
+  5: [
+    { x: 26, y: 26 },
+    { x: 74, y: 26 },
+    { x: 50, y: 50 },
+    { x: 26, y: 74 },
+    { x: 74, y: 74 },
+  ],
+  6: [
+    { x: 28, y: 26 },
+    { x: 50, y: 26 },
+    { x: 72, y: 26 },
+    { x: 28, y: 72 },
+    { x: 50, y: 72 },
+    { x: 72, y: 72 },
+  ],
+};
+
+function uid(skillId: string): string {
+  return `${skillId}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+export function generateMathChallenge(skillId: string, difficulty: 1 | 2 | 3): Challenge {
+  switch (skillId) {
+    case 'm-subitize': {
+      const maxN = difficulty === 1 ? 4 : difficulty === 2 ? 5 : 6;
+      const answer = randInt(1, maxN);
+      const baseDots = CANONICAL_DOTS[answer];
+      const jitter = difficulty === 3 ? 6 : 2;
+      const dots = baseDots.map((d) => ({
+        x: Math.max(16, Math.min(84, d.x + randInt(-jitter, jitter))),
+        y: Math.max(16, Math.min(84, d.y + randInt(-jitter, jitter))),
+      }));
+      return {
+        id: uid(skillId),
+        skillId,
+        kind: 'dot-subitize',
+        prompt: 'Montako tähteä näet?',
+        spokenPrompt: 'Montako tähteä näet?',
+        dots,
+        flashMs: difficulty === 3 ? 1600 : 0,
+        answer,
+        choices: uniqueNumberChoices(answer, 4, 1, 7),
+        hint:
+          answer === 1
+            ? 'Katso tarkasti, siellä loistaa yksi tähti!'
+            : `Laske rauhassa, niitä on ${answer}.`,
+        explanation:
+          answer === 1 ? 'Yksi tähti!' : `Siinä on ${answer} tähteä!`,
+      };
+    }
+
+    case 'm-count-10': {
+      const target = difficulty === 1 ? randInt(2, 6) : randInt(4, 10);
+      return {
+        id: uid(skillId),
+        skillId,
+        kind: 'ten-frame',
+        frameSize: 10,
+        initialCount: 0,
+        targetTotal: target,
+        mode: 'build-total',
+        prompt: `Laita ${target} tähteä`,
+        spokenPrompt: `Laita ruudukkoon ${target} tähteä, ja paina sitten vihreää nappia.`,
+        hint: `Paina ${target} ruutua, ja paina sitten vihreää nappia.`,
+        explanation: `${target} tähteä!`,
+      };
+    }
+
+    case 'm-compare-10': {
+      const max = difficulty === 1 ? 6 : difficulty === 2 ? 10 : 15;
+      const left = randInt(1, max);
+      const shouldEqual = Math.random() < 0.25;
+      const right = shouldEqual ? left : randInt(1, max);
+      const answer: '<' | '=' | '>' = left < right ? '<' : left > right ? '>' : '=';
+      const useDots = difficulty <= 2 && left <= 10 && right <= 10;
+      return {
+        id: uid(skillId),
+        skillId,
+        kind: 'compare',
+        leftCount: left,
+        rightCount: right,
+        leftVisual: useDots ? 'dots' : 'number',
+        rightVisual: useDots ? 'dots' : 'number',
+        prompt: 'Kumpi on suurempi?',
+        spokenPrompt: useDots
+          ? 'Kummalla puolella on enemmän tähtiä, vai onko yhtä paljon?'
+          : 'Kumpi luku on suurempi, vai ovatko ne yhtä suuret?',
+        answer,
+        hint:
+          left === right
+            ? 'Molemmilla puolilla on yhtä paljon!'
+            : 'Krokotiilin suu aukeaa aina isompaan päin!',
+        explanation:
+          left === right
+            ? 'Ne ovat yhtä suuret!'
+            : left > right
+              ? 'Vasen puoli on suurempi!'
+              : 'Oikea puoli on suurempi!',
+      };
+    }
+
+    case 'm-make-5': {
+      const start = randInt(1, 4);
+      const need = 5 - start;
+      return {
+        id: uid(skillId),
+        skillId,
+        kind: 'ten-frame',
+        frameSize: 5,
+        initialCount: start,
+        targetTotal: 5,
+        mode: 'make-target',
+        equationHint: `${start} + ? = 5`,
+        prompt: 'Täytä 5 täyteen!',
+        spokenPrompt: `Sinulla on ${start}. Lisää tähtiä niin että saat yhteensä viisi.`,
+        hint: 'Täytä kaikki tyhjät ruudut!',
+        explanation: `${start} plus ${need} on 5!`,
+      };
+    }
+
+    case 'm-make-10': {
+      const start = difficulty === 1 ? randInt(5, 9) : randInt(1, 9);
+      const need = 10 - start;
+      return {
+        id: uid(skillId),
+        skillId,
+        kind: 'ten-frame',
+        frameSize: 10,
+        initialCount: start,
+        targetTotal: 10,
+        mode: 'make-target',
+        equationHint: `${start} + ? = 10`,
+        prompt: 'Täytä 10 täyteen!',
+        spokenPrompt: `Sinulla on ${start}. Täytä koko ruudukko kymmeneen.`,
+        hint: 'Täytä kaikki tyhjät ruudut!',
+        explanation: `${start} ja ${need} ovat kymppipari!`,
+      };
+    }
+
+    case 'm-add-10': {
+      const a = randInt(2, 6);
+      const b = randInt(1, 10 - a);
+      const sum = a + b;
+      return {
+        id: uid(skillId),
+        skillId,
+        kind: 'ten-frame',
+        frameSize: 10,
+        initialCount: a,
+        targetTotal: sum,
+        mode: 'add-bridge',
+        equationHint: `${a} + ${b}`,
+        prompt: `Lisää ${fiStars(b)}!`,
+        spokenPrompt: `Sinulla on ${a}. Lisää vielä ${fiStars(b)}.`,
+        hint: `Paina ${b === 1 ? '1 tyhjä ruutu' : `${b} tyhjää ruutua`} lisää.`,
+        explanation: `Vastaus on ${sum}!`,
+      };
+    }
+
+    case 'm-sub-10': {
+      const start = randInt(4, 10);
+      const take = randInt(1, start - 1);
+      const ans = start - take;
+      return {
+        id: uid(skillId),
+        skillId,
+        kind: 'number-line',
+        min: 0,
+        max: 10,
+        start,
+        jump: -take,
+        answer: ans,
+        prompt: `${start} − ${take}`,
+        spokenPrompt: `Aloita luvusta ${start} ja hyppää ${fiSteps(take)} taaksepäin.`,
+        hint: 'Hyppää lukusuoralla vasemmalle!',
+        explanation: `Vastaus on ${ans}!`,
+      };
+    }
+
+    case 'm-place-value': {
+      const tens = difficulty === 1 ? randInt(1, 4) : randInt(2, 8);
+      const ones = randInt(1, 9);
+      const target = tens * 10 + ones;
+      return {
+        id: uid(skillId),
+        skillId,
+        kind: 'place-value',
+        mode: 'build-number',
+        targetNumber: target,
+        prompt: `Rakenna luku ${target}`,
+        spokenPrompt: 'Rakenna tämä luku kymppisauvoilla ja ykköskuutioilla.',
+        hint: 'Ensimmäinen numero kertoo kympit ja toinen ykköset.',
+        explanation: `Vastaus on ${target}!`,
+      };
+    }
+
+    case 'm-add-20': {
+      const a = pick([7, 8, 9]);
+      const b = randInt(11 - a, 9);
+      const sum = a + b;
+      return {
+        id: uid(skillId),
+        skillId,
+        kind: 'ten-frame',
+        frameSize: 20,
+        initialCount: a,
+        targetTotal: sum,
+        mode: 'add-bridge',
+        equationHint: `${a} + ${b}`,
+        prompt: `Lisää ${fiStars(b)}!`,
+        spokenPrompt: 'Täytä ensin kymmenen ja laita loput toiseen ruudukkoon.',
+        hint: 'Täytä ensin ylärivi ja alarivi kymmeneen, sitten loput!',
+        explanation: `Vastaus on ${sum}!`,
+      };
+    }
+
+    case 'm-sub-20': {
+      const start = randInt(11, 18);
+      const take = randInt(start - 9, 9);
+      const ans = start - take;
+      return {
+        id: uid(skillId),
+        skillId,
+        kind: 'number-line',
+        min: 0,
+        max: 20,
+        start,
+        jump: -take,
+        answer: ans,
+        prompt: `${start} − ${take}`,
+        spokenPrompt: 'Hyppää lukusuoralla vasemmalle oikeaan kohtaan.',
+        hint: 'Hyppää ensin kymmeneen ja sitten loput askeleet vasemmalle.',
+        explanation: `Vastaus on ${ans}!`,
+      };
+    }
+
+    case 'm-missing-addend': {
+      const a = randInt(3, 9);
+      const x = randInt(2, 9);
+      const total = a + x;
+      const choices = uniqueNumberChoices(x, 4, 1, 16);
+      return {
+        id: uid(skillId),
+        skillId,
+        kind: 'choice',
+        visualBadge: `${a} + ? = ${total}`,
+        prompt: 'Mikä luku puuttuu?',
+        spokenPrompt: 'Mikä luku puuttuu yhtälöstä?',
+        choices: choices.map((n) => ({ id: String(n), label: String(n) })),
+        answerId: String(x),
+        hint: 'Laske kuinka monta puuttuu, jotta molemmat puolet ovat yhtä suuret.',
+        explanation: `Vastaus on ${x}!`,
+      };
+    }
+
+    case 'm-add-100': {
+      const aTens = randInt(1, 5);
+      const aOnes = randInt(1, 6);
+      const bTens = randInt(1, 3);
+      const bOnes = difficulty === 1 ? randInt(1, 9 - aOnes) : randInt(2, 8);
+      const a = aTens * 10 + aOnes;
+      const b = bTens * 10 + bOnes;
+      const target = a + b;
+      return {
+        id: uid(skillId),
+        skillId,
+        kind: 'place-value',
+        mode: 'add-two-digit',
+        initialTens: aTens,
+        initialOnes: aOnes,
+        addend: b,
+        targetNumber: target,
+        prompt: `${a} + ${b}`,
+        spokenPrompt: 'Laske summa ja rakenna vastaus kympeillä ja ykkösillä.',
+        hint: 'Lisää ensin kympit ja sitten ykköset.',
+        explanation: `Vastaus on ${target}!`,
+      };
+    }
+
+    case 'm-skip-count': {
+      const step = pick(difficulty === 1 ? [2, 5, 10] : [2, 3, 4, 5, 10]);
+      const startMult = randInt(1, 4);
+      const missingPos = randInt(2, 4);
+      const seq = Array.from({ length: 5 }, (_, i) => (startMult + i) * step);
+      const ans = seq[missingPos];
+      const badge = seq.map((v, i) => (i === missingPos ? '?' : String(v))).join(' · ');
+      const choices = uniqueNumberChoices(ans, 4, step, ans + step * 3);
+      const stepWord = GENITIVE_STEP[step] ?? 'saman';
+      return {
+        id: uid(skillId),
+        skillId,
+        kind: 'choice',
+        visualBadge: badge,
+        prompt: 'Mikä luku puuttuu jonosta?',
+        spokenPrompt: `Lasketaan ${stepWord} välein. Mikä luku puuttuu?`,
+        choices: choices.map((n) => ({ id: String(n), label: String(n) })),
+        answerId: String(ans),
+        hint: 'Katso paljonko edellinen luku kasvaa joka askeleella.',
+        explanation: `Vastaus on ${ans}!`,
+      };
+    }
+
+    case 'm-arrays': {
+      const rows = randInt(2, difficulty === 1 ? 3 : 5);
+      const cols = randInt(2, difficulty === 1 ? 4 : 5);
+      const total = rows * cols;
+      if (difficulty <= 2) {
+        return {
+          id: uid(skillId),
+          skillId,
+          kind: 'array-builder',
+          mode: 'build-array',
+          rows,
+          cols,
+          prompt: `Rakenna ${rows} × ${cols}`,
+          spokenPrompt: 'Rakenna tähtiruudukko painamalla kulmaruutua.',
+          hint: 'Laske rivit alaspäin ja sarakkeet oikealle.',
+          explanation: `Vastaus on ${total}!`,
+        };
+      }
+      return {
+        id: uid(skillId),
+        skillId,
+        kind: 'array-builder',
+        mode: 'count-array',
+        rows,
+        cols,
+        answer: total,
+        choices: uniqueNumberChoices(total, 4, 4, 36),
+        prompt: `Montako tähteä? (${rows} × ${cols})`,
+        spokenPrompt: 'Montako tähteä on ruudukossa?',
+        hint: 'Laske yhden rivin tähdet ja kerro rivien määrällä.',
+        explanation: `Vastaus on ${total}!`,
+      };
+    }
+
+    case 'm-mult-core': {
+      const a = difficulty === 1 ? randInt(2, 5) : randInt(3, 9);
+      const b = difficulty === 1 ? randInt(2, 6) : randInt(3, 9);
+      const prod = a * b;
+      const choices = uniqueNumberChoices(prod, 4, 4, 90);
+      return {
+        id: uid(skillId),
+        skillId,
+        kind: 'choice',
+        visualBadge: `${a} × ${b} = ?`,
+        prompt: `Paljonko on ${a} × ${b}?`,
+        spokenPrompt: 'Paljonko on tämä kertolasku?',
+        choices: choices.map((n) => ({ id: String(n), label: String(n) })),
+        answerId: String(prod),
+        hint: 'Ajattele rivejä ja tähtiä ruudukossa.',
+        explanation: `Vastaus on ${prod}!`,
+      };
+    }
+
+    case 'm-div-share': {
+      const divisor = difficulty === 1 ? randInt(2, 5) : randInt(3, 9);
+      const quotient = difficulty === 1 ? randInt(2, 6) : randInt(3, 9);
+      const dividend = divisor * quotient;
+      const choices = uniqueNumberChoices(quotient, 4, 1, 12);
+      return {
+        id: uid(skillId),
+        skillId,
+        kind: 'choice',
+        visualBadge: `${dividend} ÷ ${divisor} = ?`,
+        prompt: `Paljonko on ${dividend} ÷ ${divisor}?`,
+        spokenPrompt: 'Jaa tähdet tasan. Paljonko tulee yhteen ryhmään?',
+        choices: choices.map((n) => ({ id: String(n), label: String(n) })),
+        answerId: String(quotient),
+        hint: 'Mieti kertolasku takaperin!',
+        explanation: `Vastaus on ${quotient}!`,
+      };
+    }
+
+    case 'm-frac-visual': {
+      const denom = pick(difficulty === 1 ? [2, 3, 4] : [3, 4, 5, 6, 8]);
+      const numer = randInt(1, denom - 1);
+      return {
+        id: uid(skillId),
+        skillId,
+        kind: 'fraction-bar',
+        denominator: denom,
+        targetNumerator: numer,
+        prompt: `Väritä ${numer}/${denom}`,
+        spokenPrompt: `Väritä palkista ${fiPieces(numer)} ja paina vihreää nappia.`,
+        hint: 'Ylempi luku kertoo, montako palaa väritetään.',
+        explanation: `${fiPieces(numer)}!`,
+      };
+    }
+
+    case 'm-frac-equiv': {
+      const pairs = [
+        { rN: 1, rD: 2, d: 4, n: 2 },
+        { rN: 1, rD: 2, d: 6, n: 3 },
+        { rN: 1, rD: 2, d: 8, n: 4 },
+        { rN: 1, rD: 3, d: 6, n: 2 },
+        { rN: 2, rD: 3, d: 6, n: 4 },
+        { rN: 3, rD: 4, d: 8, n: 6 },
+        { rN: 1, rD: 4, d: 8, n: 2 },
+      ];
+      const chosen = pick(pairs);
+      return {
+        id: uid(skillId),
+        skillId,
+        kind: 'fraction-bar',
+        denominator: chosen.d,
+        targetNumerator: chosen.n,
+        referenceBar: { numerator: chosen.rN, denominator: chosen.rD },
+        prompt: 'Väritä samanpituinen pala!',
+        spokenPrompt: 'Väritä alapalkista täsmälleen yhtä pitkä pala kuin yläpalkissa.',
+        hint: 'Katso mihin yläpalkin väri loppuu ja pysähdy samaan kohtaan!',
+        explanation: `${fiPieces(chosen.n)}!`,
+      };
+    }
+
+    case 'm-negatives': {
+      const start = difficulty === 1 ? randInt(1, 5) : randInt(-4, 5);
+      const jump = start > 0 ? -randInt(start + 1, start + 5) : randInt(-4, 6) || -2;
+      const clampedJump = start + jump < -10 ? -start - 4 : start + jump > 10 ? 10 - start : jump;
+      const ans = start + clampedJump;
+      const expr = clampedJump < 0 ? `${start} − ${Math.abs(clampedJump)}` : `${start} + ${clampedJump}`;
+      return {
+        id: uid(skillId),
+        skillId,
+        kind: 'number-line',
+        min: -10,
+        max: 10,
+        start,
+        jump: clampedJump,
+        answer: ans,
+        prompt: expr,
+        spokenPrompt:
+          clampedJump < 0
+            ? 'Hyppää lukusuoralla vasemmalle oikeaan kohtaan.'
+            : 'Hyppää lukusuoralla oikealle oikeaan kohtaan.',
+        hint: 'Nollan vasemmalla puolella ovat miinusluvut.',
+        explanation: `Vastaus on ${ans}!`,
+      };
+    }
+
+    case 'm-order-ops': {
+      const templates = [
+        () => {
+          const a = randInt(2, 9);
+          const b = randInt(2, 6);
+          const c = randInt(2, 5);
+          return {
+            expr: `${a} + ${b} × ${c}`,
+            ans: a + b * c,
+            hint: 'Laske ensin kertolasku, vasta sitten yhteenlasku.',
+          };
+        },
+        () => {
+          const a = randInt(2, 6);
+          const b = randInt(2, 6);
+          const c = randInt(2, 5);
+          return {
+            expr: `(${a} + ${b}) × ${c}`,
+            ans: (a + b) * c,
+            hint: 'Laske ensin sulkujen sisus, sitten kertolasku.',
+          };
+        },
+        () => {
+          const b = randInt(2, 5);
+          const c = randInt(2, 4);
+          const a = b * c + randInt(3, 12);
+          return {
+            expr: `${a} − ${b} × ${c}`,
+            ans: a - b * c,
+            hint: 'Laske ensin kertolasku, sitten vähennyslasku.',
+          };
+        },
+      ];
+      const item = pick(templates)();
+      const choices = uniqueNumberChoices(item.ans, 4, 1, 80);
+      return {
+        id: uid(skillId),
+        skillId,
+        kind: 'choice',
+        visualBadge: item.expr,
+        prompt: 'Laske oikeassa järjestyksessä!',
+        spokenPrompt: 'Laske oikeassa järjestyksessä!',
+        choices: choices.map((n) => ({ id: String(n), label: String(n) })),
+        answerId: String(item.ans),
+        hint: item.hint,
+        explanation: `Vastaus on ${item.ans}!`,
+      };
+    }
+
+    case 'm-balance-add': {
+      const x = randInt(2, 9);
+      const a = randInt(2, 8);
+      const b = x + a;
+      return {
+        id: uid(skillId),
+        skillId,
+        kind: 'balance-scale',
+        coef: 1,
+        leftConst: a,
+        rightConst: b,
+        answer: x,
+        choices: uniqueNumberChoices(x, 4, 1, 14),
+        prompt: 'Mikä on x?',
+        spokenPrompt: 'Pidä vaaka tasapainossa ja selvitä, kuinka monta timanttia salainen kristalli painaa!',
+        hint: 'Poista timantteja molemmilta puolilta, kunnes salainen kristalli jää yksin.',
+        explanation: `Vastaus on ${x}!`,
+      };
+    }
+
+    case 'm-balance-mult': {
+      const coef = randInt(2, 4);
+      const x = randInt(2, 7);
+      const right = coef * x;
+      return {
+        id: uid(skillId),
+        skillId,
+        kind: 'balance-scale',
+        coef,
+        leftConst: 0,
+        rightConst: right,
+        answer: x,
+        choices: uniqueNumberChoices(x, 4, 1, 12),
+        prompt: 'Mikä on yksi x?',
+        spokenPrompt: 'Jaa molemmat puolet tasan, niin löydät yhden kristallin arvon!',
+        hint: 'Paina jakonappia jakaaksesi molemmat vaakakupit tasan.',
+        explanation: `Vastaus on ${x}!`,
+      };
+    }
+
+    case 'm-two-step-eq': {
+      const coef = randInt(2, 4);
+      const x = randInt(2, 6);
+      const leftConst = randInt(2, 7);
+      const rightConst = coef * x + leftConst;
+      return {
+        id: uid(skillId),
+        skillId,
+        kind: 'balance-scale',
+        coef,
+        leftConst,
+        rightConst,
+        answer: x,
+        choices: uniqueNumberChoices(x, 4, 1, 12),
+        prompt: 'Selvitä x!',
+        spokenPrompt: 'Ota ensin timantit pois molemmilta puolilta ja jaa sitten tasan!',
+        hint: 'Poista ensin ylimääräiset timantit ja jaa lopuksi tasan.',
+        explanation: `Vastaus on ${x}!`,
+      };
+    }
+
+    case 'm-patterns-func':
+    default: {
+      const m = randInt(2, 4);
+      const c = randInt(1, 5);
+      const ins = [2, 3, 5];
+      const testIn = randInt(6, 9);
+      const ans = m * testIn + c;
+      const examples = ins.map((n) => `${n}→${m * n + c}`).join('  ');
+      const choices = uniqueNumberChoices(ans, 4, 5, 50);
+      return {
+        id: uid(skillId),
+        skillId,
+        kind: 'choice',
+        visualBadge: `${examples}  |  ${testIn}→?`,
+        prompt: 'Mikä tulee ulos koneesta?',
+        spokenPrompt: 'Arvaa koneen salainen sääntö! Mikä luku tulee ulos?',
+        choices: choices.map((n) => ({ id: String(n), label: String(n) })),
+        answerId: String(ans),
+        hint: 'Katso kuinka paljon tulos kasvaa, kun sisään menevä luku kasvaa yhdellä.',
+        explanation: `Vastaus on ${ans}!`,
+      };
+    }
+  }
+}

@@ -1,0 +1,394 @@
+/**
+ * 0ms Offline-First Finnish Voice Engine:
+ * 1. Checks pre-baked studio MP3 bundle (/audio/manifest.json) -> works 100% offline on iPad!
+ * 2. Falls back to live Gemini Neural /api/tts if dev server is running (throttled cleanly).
+ * 3. Falls back to browser fi-FI Web Speech only if completely uncached & offline.
+ *
+ * Plays via Web Audio API (AudioBufferSourceNode) with synchronous RAM cache hits (true 0ms!).
+ */
+
+export type FinnishVoiceId = 'Aoede' | 'Leda' | 'Kore' | 'Puck';
+
+const VOICE_STORAGE_KEY = 'tahtipolku_voice_v1';
+
+let audioCtx: AudioContext | null = null;
+let activeSource: AudioBufferSourceNode | null = null;
+let activeAbort: AbortController | null = null;
+let speechGeneration = 0;
+
+let bakedManifest: Record<string, string> = {};
+let manifestLoadedPromise: Promise<void> | null = null;
+
+const bufferCache = new Map<string, AudioBuffer>();
+const inflightFetches = new Map<string, Promise<AudioBuffer | null>>();
+
+export const PRAISE_PHRASES = [
+  'Hienoa!',
+  'Loistavaa!',
+  'Taitavaa!',
+  'Mahtavaa!',
+  'Oikein meni!',
+  'Upeaa!',
+];
+
+export function randomFinnishPraise(): string {
+  return PRAISE_PHRASES[Math.floor(Math.random() * PRAISE_PHRASES.length)];
+}
+
+function resolvePublicUrl(relPath: string): string {
+  const base = import.meta.env.BASE_URL || './';
+  const cleanRel = relPath.replace(/^\//, '');
+  return `${base.endsWith('/') ? base : `${base}/`}${cleanRel}`;
+}
+
+function ensureManifestLoaded(): Promise<void> {
+  if (typeof window === 'undefined') return Promise.resolve();
+  if (!manifestLoadedPromise) {
+    manifestLoadedPromise = fetch(resolvePublicUrl('audio/manifest.json'))
+      .then((res) => (res.ok ? res.json() : {}))
+      .then((data: Record<string, string>) => {
+        bakedManifest = data ?? {};
+      })
+      .catch(() => {
+        bakedManifest = {};
+      });
+  }
+  return manifestLoadedPromise;
+}
+
+// Kick off manifest load immediately at app boot
+if (typeof window !== 'undefined') {
+  void ensureManifestLoaded();
+}
+
+export function getSelectedVoice(): FinnishVoiceId {
+  try {
+    const saved = localStorage.getItem(VOICE_STORAGE_KEY);
+    if (saved === 'Aoede' || saved === 'Leda' || saved === 'Kore' || saved === 'Puck') {
+      return saved;
+    }
+  } catch {
+    // ignore
+  }
+  return 'Aoede';
+}
+
+export function setSelectedVoice(voice: FinnishVoiceId): void {
+  try {
+    localStorage.setItem(VOICE_STORAGE_KEY, voice);
+  } catch {
+    // ignore
+  }
+}
+
+function getAudioContext(): AudioContext | null {
+  if (typeof window === 'undefined') return null;
+  const Ctx =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!Ctx) return null;
+  if (!audioCtx) {
+    audioCtx = new Ctx();
+  }
+  if (audioCtx.state === 'suspended') {
+    audioCtx.resume().catch(() => {});
+  }
+  return audioCtx;
+}
+
+export function unlockAudio() {
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  try {
+    const buf = ctx.createBuffer(1, 1, 22050);
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.connect(ctx.destination);
+    src.start(0);
+  } catch {
+    // ignore
+  }
+}
+
+function playTone(
+  freq: number,
+  durationSec: number,
+  startOffsetSec = 0,
+  volume = 0.12,
+  type: OscillatorType = 'sine'
+) {
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  const now = ctx.currentTime + startOffsetSec;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, now);
+
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.exponentialRampToValueAtTime(volume, now + 0.015);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
+
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+
+  osc.start(now);
+  osc.stop(now + durationSec + 0.02);
+}
+
+export function playTap(enabled = true) {
+  if (!enabled) return;
+  playTone(500, 0.06, 0, 0.07, 'triangle');
+}
+
+export function playPop(enabled = true, pitchIndex = 0) {
+  if (!enabled) return;
+  const scale = [392.0, 440.0, 493.88, 587.33, 659.25, 783.99, 880.0];
+  const freq = scale[Math.abs(pitchIndex) % scale.length];
+  playTone(freq, 0.14, 0, 0.1, 'sine');
+}
+
+export function playSuccess(enabled = true) {
+  if (!enabled) return;
+  playTone(523.25, 0.18, 0, 0.11, 'sine');
+  playTone(659.25, 0.22, 0.09, 0.11, 'sine');
+  playTone(783.99, 0.34, 0.18, 0.12, 'triangle');
+}
+
+export function playMasteryFanfare(enabled = true) {
+  if (!enabled) return;
+  const notes = [523.25, 659.25, 783.99, 1046.5];
+  notes.forEach((n, idx) => {
+    playTone(n, 0.42, idx * 0.1, 0.12, 'triangle');
+  });
+}
+
+export function playGentleNudge(enabled = true) {
+  if (!enabled) return;
+  playTone(280, 0.16, 0, 0.08, 'sine');
+  playTone(245, 0.22, 0.11, 0.07, 'sine');
+}
+
+export function stopSpeaking() {
+  speechGeneration++;
+  if (activeAbort) {
+    activeAbort.abort();
+    activeAbort = null;
+  }
+  if (activeSource) {
+    try {
+      activeSource.stop();
+      activeSource.disconnect();
+    } catch {
+      // ignore
+    }
+    activeSource = null;
+  }
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    try {
+      window.speechSynthesis.cancel();
+    } catch {
+      // ignore
+    }
+  }
+}
+
+async function fetchDecodedAudio(
+  text: string,
+  voice: FinnishVoiceId,
+  signal?: AbortSignal,
+  allowLiveApi = true
+): Promise<AudioBuffer | null> {
+  await ensureManifestLoaded();
+
+  const clean = text.trim();
+  // Always use pre-baked studio MP3 whenever available (0ms, 100% offline!)
+  const bakedUrl = bakedManifest[clean];
+  const key = bakedUrl ? `baked|${bakedUrl}` : `${voice}|${clean}`;
+
+  const cached = bufferCache.get(key);
+  if (cached) return cached;
+
+  const existing = inflightFetches.get(key);
+  if (existing) return existing;
+
+  const ctx = getAudioContext();
+  if (!ctx) return null;
+
+  // If not pre-baked and prefetch doesn't want to hammer live API, skip
+  if (!bakedUrl && !allowLiveApi) return null;
+
+  const url = bakedUrl
+    ? resolvePublicUrl(bakedUrl)
+    : `/api/tts?voice=${encodeURIComponent(voice)}&text=${encodeURIComponent(clean)}`;
+
+  const promise = (async () => {
+    try {
+      const res = await fetch(url, { signal });
+      if (!res.ok) return null;
+      const arrayBuf = await res.arrayBuffer();
+      const decoded = await ctx.decodeAudioData(arrayBuf.slice(0));
+      if (bufferCache.size > 350) {
+        const firstKey = bufferCache.keys().next().value;
+        if (firstKey) bufferCache.delete(firstKey);
+      }
+      bufferCache.set(key, decoded);
+      return decoded;
+    } catch {
+      return null;
+    } finally {
+      inflightFetches.delete(key);
+    }
+  })();
+
+  inflightFetches.set(key, promise);
+  return promise;
+}
+
+/**
+ * Pre-decodes bundled MP3s into RAM immediately (0ms!) and gently prefetches
+ * at most 2 unbaked phrases from live API so we never trigger rate limits.
+ */
+export function prefetchSpeech(texts: Array<string | undefined>, enabled = true) {
+  if (!enabled || typeof window === 'undefined') return;
+  const voice = getSelectedVoice();
+  const unique = Array.from(
+    new Set(texts.map((t) => t?.trim()).filter((t): t is string => Boolean(t)))
+  );
+
+  void ensureManifestLoaded().then(() => {
+    let liveCount = 0;
+    for (const t of unique) {
+      const hasBaked = Boolean(bakedManifest[t]);
+      if (hasBaked) {
+        void fetchDecodedAudio(t, voice, undefined, false);
+      } else if (liveCount < 2) {
+        liveCount++;
+        void fetchDecodedAudio(t, voice, undefined, true);
+      }
+    }
+  });
+}
+
+function fallbackWebSpeech(text: string, rate = 0.9) {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+  try {
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    const voices = window.speechSynthesis.getVoices();
+    const fi =
+      voices.find((v) => v.lang.toLowerCase().startsWith('fi') && /satu|enhanced|premium/i.test(v.name)) ??
+      voices.find((v) => v.lang.toLowerCase().startsWith('fi'));
+    if (fi) utter.voice = fi;
+    utter.lang = 'fi-FI';
+    utter.rate = rate;
+    utter.pitch = 1.03;
+    window.speechSynthesis.speak(utter);
+  } catch {
+    // ignore
+  }
+}
+
+function startBufferNow(
+  ctx: AudioContext,
+  buffer: AudioBuffer,
+  onEnded?: () => void
+) {
+  if (ctx.state === 'suspended') {
+    void ctx.resume();
+  }
+  const src = ctx.createBufferSource();
+  src.buffer = buffer;
+  src.connect(ctx.destination);
+  activeSource = src;
+  src.onended = () => {
+    if (activeSource === src) activeSource = null;
+    onEnded?.();
+  };
+  src.start(0);
+}
+
+function getCachedBufferSync(text: string, voice: FinnishVoiceId): AudioBuffer | undefined {
+  const clean = text.trim();
+  const bakedUrl = bakedManifest[clean];
+  const key = bakedUrl ? `baked|${bakedUrl}` : `${voice}|${clean}`;
+  return bufferCache.get(key);
+}
+
+export function speakText(text: string, enabled = true, rate = 0.9) {
+  if (!enabled || !text.trim() || typeof window === 'undefined') return;
+
+  stopSpeaking();
+  const gen = speechGeneration;
+  const voice = getSelectedVoice();
+  const clean = text.trim();
+  const ctx = getAudioContext();
+
+  if (!ctx) {
+    fallbackWebSpeech(clean, rate);
+    return;
+  }
+
+  // True 0ms synchronous path!
+  const cached = getCachedBufferSync(clean, voice);
+  if (cached) {
+    startBufferNow(ctx, cached);
+    return;
+  }
+
+  const controller = new AbortController();
+  activeAbort = controller;
+
+  void fetchDecodedAudio(clean, voice, controller.signal, true).then((buffer) => {
+    if (gen !== speechGeneration) return;
+    if (!buffer) {
+      fallbackWebSpeech(clean, rate);
+      return;
+    }
+    startBufferNow(ctx, buffer);
+  });
+}
+
+export function speakSequence(texts: string[], enabled = true) {
+  const cleaned = texts.map((t) => t.trim()).filter(Boolean);
+  if (!enabled || cleaned.length === 0 || typeof window === 'undefined') return;
+
+  stopSpeaking();
+  const gen = speechGeneration;
+  const voice = getSelectedVoice();
+  const ctx = getAudioContext();
+
+  if (!ctx) {
+    fallbackWebSpeech(cleaned.join(' '));
+    return;
+  }
+
+  const controller = new AbortController();
+  activeAbort = controller;
+
+  const promises = cleaned.map((t) => {
+    const sync = getCachedBufferSync(t, voice);
+    return sync ? Promise.resolve(sync) : fetchDecodedAudio(t, voice, controller.signal, true);
+  });
+
+  const playIdx = (i: number) => {
+    if (gen !== speechGeneration || i >= cleaned.length) return;
+    const sync = getCachedBufferSync(cleaned[i], voice);
+    if (sync) {
+      startBufferNow(ctx, sync, () => playIdx(i + 1));
+      return;
+    }
+    void promises[i].then((buf) => {
+      if (gen !== speechGeneration) return;
+      if (!buf) {
+        playIdx(i + 1);
+        return;
+      }
+      startBufferNow(ctx, buf, () => playIdx(i + 1));
+    });
+  };
+
+  playIdx(0);
+}
