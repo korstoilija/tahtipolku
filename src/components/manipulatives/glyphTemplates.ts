@@ -1,0 +1,185 @@
+/**
+ * Normalized stroke templates (0..100 coordinate box) for Finnish letters & digits,
+ * plus a toddler-friendly geometric stroke recognizer (Karin James fMRI freehand protocol:
+ * accepts authentic wobbly self-generated shapes while rejecting dots & random scribbles!).
+ */
+
+export type Point = { x: number; y: number };
+export type Stroke = Point[];
+
+export const GLYPH_TEMPLATES: Record<string, Stroke[]> = {
+  // Digits 0-9
+  '0': [[{ x: 50, y: 12 }, { x: 24, y: 26 }, { x: 20, y: 50 }, { x: 26, y: 78 }, { x: 50, y: 88 }, { x: 74, y: 78 }, { x: 80, y: 50 }, { x: 74, y: 24 }, { x: 50, y: 12 }]],
+  '1': [[{ x: 38, y: 24 }, { x: 52, y: 12 }, { x: 52, y: 88 }]],
+  '2': [[{ x: 26, y: 28 }, { x: 46, y: 12 }, { x: 72, y: 22 }, { x: 70, y: 44 }, { x: 24, y: 86 }, { x: 78, y: 86 }]],
+  '3': [[{ x: 28, y: 20 }, { x: 64, y: 14 }, { x: 74, y: 32 }, { x: 48, y: 48 }, { x: 76, y: 66 }, { x: 64, y: 86 }, { x: 26, y: 82 }]],
+  '4': [[{ x: 62, y: 14 }, { x: 22, y: 62 }, { x: 80, y: 62 }], [{ x: 64, y: 14 }, { x: 64, y: 88 }]],
+  '5': [[{ x: 74, y: 14 }, { x: 30, y: 14 }, { x: 28, y: 46 }, { x: 66, y: 48 }, { x: 76, y: 68 }, { x: 58, y: 86 }, { x: 26, y: 82 }]],
+  '6': [[{ x: 68, y: 16 }, { x: 34, y: 34 }, { x: 24, y: 64 }, { x: 44, y: 88 }, { x: 74, y: 76 }, { x: 72, y: 52 }, { x: 44, y: 46 }, { x: 26, y: 60 }]],
+  '7': [[{ x: 24, y: 16 }, { x: 78, y: 16 }, { x: 40, y: 88 }]],
+  '8': [[{ x: 50, y: 48 }, { x: 28, y: 32 }, { x: 50, y: 12 }, { x: 72, y: 32 }, { x: 50, y: 48 }, { x: 24, y: 70 }, { x: 50, y: 88 }, { x: 76, y: 70 }, { x: 50, y: 48 }]],
+  '9': [[{ x: 72, y: 34 }, { x: 50, y: 14 }, { x: 26, y: 30 }, { x: 48, y: 52 }, { x: 74, y: 36 }, { x: 66, y: 74 }, { x: 42, y: 88 }]],
+
+  // Core Finnish Letters
+  A: [[{ x: 50, y: 12 }, { x: 20, y: 88 }], [{ x: 50, y: 12 }, { x: 80, y: 88 }], [{ x: 30, y: 60 }, { x: 70, y: 60 }]],
+  B: [[{ x: 28, y: 12 }, { x: 28, y: 88 }], [{ x: 28, y: 12 }, { x: 66, y: 18 }, { x: 68, y: 38 }, { x: 28, y: 48 }, { x: 72, y: 58 }, { x: 72, y: 80 }, { x: 28, y: 88 }]],
+  C: [[{ x: 76, y: 24 }, { x: 50, y: 12 }, { x: 24, y: 32 }, { x: 24, y: 68 }, { x: 50, y: 88 }, { x: 76, y: 76 }]],
+  D: [[{ x: 28, y: 12 }, { x: 28, y: 88 }], [{ x: 28, y: 12 }, { x: 68, y: 24 }, { x: 76, y: 50 }, { x: 68, y: 76 }, { x: 28, y: 88 }]],
+  E: [[{ x: 28, y: 12 }, { x: 28, y: 88 }], [{ x: 28, y: 12 }, { x: 74, y: 12 }], [{ x: 28, y: 50 }, { x: 66, y: 50 }], [{ x: 28, y: 88 }, { x: 74, y: 88 }]],
+  F: [[{ x: 28, y: 12 }, { x: 28, y: 88 }], [{ x: 28, y: 12 }, { x: 76, y: 12 }], [{ x: 28, y: 50 }, { x: 66, y: 50 }]],
+  G: [[{ x: 74, y: 24 }, { x: 48, y: 12 }, { x: 22, y: 34 }, { x: 22, y: 68 }, { x: 48, y: 88 }, { x: 76, y: 74 }, { x: 76, y: 54 }, { x: 52, y: 54 }]],
+  H: [[{ x: 26, y: 12 }, { x: 26, y: 88 }], [{ x: 74, y: 12 }, { x: 74, y: 88 }], [{ x: 26, y: 50 }, { x: 74, y: 50 }]],
+  I: [[{ x: 50, y: 12 }, { x: 50, y: 88 }]],
+  J: [[{ x: 64, y: 12 }, { x: 64, y: 70 }, { x: 46, y: 88 }, { x: 26, y: 76 }]],
+  K: [[{ x: 28, y: 12 }, { x: 28, y: 88 }], [{ x: 74, y: 14 }, { x: 28, y: 52 }, { x: 76, y: 88 }]],
+  L: [[{ x: 30, y: 12 }, { x: 30, y: 86 }, { x: 74, y: 86 }]],
+  M: [[{ x: 18, y: 88 }, { x: 22, y: 14 }, { x: 50, y: 56 }, { x: 78, y: 14 }, { x: 82, y: 88 }]],
+  N: [[{ x: 24, y: 88 }, { x: 24, y: 14 }, { x: 76, y: 86 }, { x: 76, y: 14 }]],
+  O: [[{ x: 50, y: 12 }, { x: 22, y: 30 }, { x: 20, y: 66 }, { x: 50, y: 88 }, { x: 80, y: 66 }, { x: 78, y: 30 }, { x: 50, y: 12 }]],
+  P: [[{ x: 28, y: 12 }, { x: 28, y: 88 }], [{ x: 28, y: 12 }, { x: 68, y: 18 }, { x: 72, y: 38 }, { x: 60, y: 52 }, { x: 28, y: 52 }]],
+  R: [[{ x: 28, y: 12 }, { x: 28, y: 88 }], [{ x: 28, y: 12 }, { x: 68, y: 18 }, { x: 68, y: 44 }, { x: 28, y: 52 }], [{ x: 46, y: 52 }, { x: 76, y: 88 }]],
+  S: [[{ x: 72, y: 22 }, { x: 50, y: 12 }, { x: 26, y: 24 }, { x: 32, y: 44 }, { x: 68, y: 56 }, { x: 74, y: 76 }, { x: 50, y: 88 }, { x: 24, y: 78 }]],
+  T: [[{ x: 20, y: 14 }, { x: 80, y: 14 }], [{ x: 50, y: 14 }, { x: 50, y: 88 }]],
+  U: [[{ x: 24, y: 14 }, { x: 24, y: 68 }, { x: 44, y: 88 }, { x: 64, y: 86 }, { x: 76, y: 68 }, { x: 76, y: 14 }]],
+  V: [[{ x: 20, y: 14 }, { x: 50, y: 88 }, { x: 80, y: 14 }]],
+  W: [[{ x: 14, y: 14 }, { x: 30, y: 88 }, { x: 50, y: 44 }, { x: 70, y: 88 }, { x: 86, y: 14 }]],
+  Y: [[{ x: 22, y: 14 }, { x: 50, y: 50 }], [{ x: 78, y: 14 }, { x: 50, y: 50 }, { x: 50, y: 88 }]],
+  Ä: [[{ x: 50, y: 24 }, { x: 22, y: 88 }], [{ x: 50, y: 24 }, { x: 78, y: 88 }], [{ x: 32, y: 64 }, { x: 68, y: 64 }], [{ x: 36, y: 10 }, { x: 38, y: 14 }], [{ x: 62, y: 10 }, { x: 64, y: 14 }]],
+  Ö: [[{ x: 50, y: 24 }, { x: 24, y: 40 }, { x: 24, y: 72 }, { x: 50, y: 88 }, { x: 76, y: 72 }, { x: 76, y: 40 }, { x: 50, y: 24 }], [{ x: 36, y: 10 }, { x: 38, y: 14 }], [{ x: 62, y: 10 }, { x: 64, y: 14 }]],
+};
+
+function dist(a: Point, b: Point): number {
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
+/** Resamples a stroke into evenly spaced points every `step` units */
+function sampleStrokes(strokes: Stroke[], step = 4): Point[] {
+  const out: Point[] = [];
+  for (const s of strokes) {
+    if (s.length === 0) continue;
+    out.push(s[0]);
+    for (let i = 1; i < s.length; i++) {
+      const a = s[i - 1];
+      const b = s[i];
+      const d = dist(a, b);
+      const steps = Math.max(1, Math.ceil(d / step));
+      for (let k = 1; k <= steps; k++) {
+        const t = k / steps;
+        out.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+      }
+    }
+  }
+  return out;
+}
+
+function strokeTotalLength(strokes: Stroke[]): number {
+  let len = 0;
+  for (const s of strokes) {
+    for (let i = 1; i < s.length; i++) {
+      len += dist(s[i - 1], s[i]);
+    }
+  }
+  return len;
+}
+
+function normalizePoints(pts: Point[]): Point[] {
+  if (pts.length === 0) return [];
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  for (const p of pts) {
+    if (p.x < minX) minX = p.x;
+    if (p.x > maxX) maxX = p.x;
+    if (p.y < minY) minY = p.y;
+    if (p.y > maxY) maxY = p.y;
+  }
+  const w = Math.max(12, maxX - minX);
+  const h = Math.max(12, maxY - minY);
+  const scale = 74 / Math.max(w, h);
+  const cx = (minX + maxX) / 2;
+  const cy = (minY + maxY) / 2;
+  return pts.map((p) => ({
+    x: 50 + (p.x - cx) * scale,
+    y: 50 + (p.y - cy) * scale,
+  }));
+}
+
+export interface EvaluationResult {
+  passed: boolean;
+  coverage: number;
+  precision: number;
+  tooShort: boolean;
+  tooMessy: boolean;
+}
+
+/**
+ * Evaluates a child's drawn strokes (in 0..100 normalized canvas space)
+ * against a target letter/digit template.
+ *
+ * - In guided mode (freehand=false), compares in canvas space.
+ * - In freehand blank-slate mode (freehand=true), normalizes scale & position
+ *   so a letter drawn slightly smaller or off-center still passes cleanly!
+ */
+export function evaluateGlyphDrawing(
+  glyph: string,
+  drawnStrokes: Stroke[],
+  freehand: boolean
+): EvaluationResult {
+  const template = GLYPH_TEMPLATES[glyph.toUpperCase()];
+  if (!template) {
+    return { passed: true, coverage: 1, precision: 1, tooShort: false, tooMessy: false };
+  }
+
+  const drawnLen = strokeTotalLength(drawnStrokes);
+  const tplLen = strokeTotalLength(template);
+
+  // Reject tiny taps / dots
+  if (drawnLen < Math.max(24, tplLen * 0.42)) {
+    return { passed: false, coverage: 0, precision: 0, tooShort: true, tooMessy: false };
+  }
+
+  // Reject wild scribbling (way too much ink!)
+  if (drawnLen > tplLen * 2.8 + 90) {
+    return { passed: false, coverage: 0, precision: 0, tooShort: false, tooMessy: true };
+  }
+
+  const rawTplPts = sampleStrokes(template, 4);
+  const rawDrawnPts = sampleStrokes(drawnStrokes, 4);
+
+  const tplPts = freehand ? normalizePoints(rawTplPts) : rawTplPts;
+  const drawnPts = freehand ? normalizePoints(rawDrawnPts) : rawDrawnPts;
+
+  // Tolerance radius generous for young fingers (17/100 units)
+  const radius = freehand ? 19 : 17;
+
+  // Coverage: how much of the letter skeleton did she actually draw?
+  let covered = 0;
+  for (const tp of tplPts) {
+    let minD = Infinity;
+    for (const dp of drawnPts) {
+      const d = dist(tp, dp);
+      if (d < minD) minD = d;
+    }
+    if (minD <= radius) covered++;
+  }
+  const coverage = covered / Math.max(1, tplPts.length);
+
+  // Precision: how much of her ink actually belongs to the letter (blocks full-screen scribbles!)?
+  let accurate = 0;
+  for (const dp of drawnPts) {
+    let minD = Infinity;
+    for (const tp of tplPts) {
+      const d = dist(dp, tp);
+      if (d < minD) minD = d;
+    }
+    if (minD <= radius + 3) accurate++;
+  }
+  const precision = accurate / Math.max(1, drawnPts.length);
+
+  const passed = coverage >= 0.66 && precision >= 0.62;
+  return {
+    passed,
+    coverage,
+    precision,
+    tooShort: false,
+    tooMessy: precision < 0.45,
+  };
+}

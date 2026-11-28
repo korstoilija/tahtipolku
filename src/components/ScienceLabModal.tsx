@@ -149,6 +149,32 @@ export const ScienceLabModal: React.FC<ScienceLabModalProps> = ({
 
               <div className="sim-box">
                 <div className="sim-head">
+                  <Zap size={18} className="emerald-text" />
+                  <div>
+                    <strong>Vahvistettu osaaminen & Sekaannukset</strong>
+                    <p>
+                      Nopea vahvistus nostaa lapsen heti tuttujen taitojen ohi tavuihin, sanoihin ja kertolaskuun (2 sujuvaa oikeaa peräkkäin).
+                    </p>
+                  </div>
+                </div>
+                {(activeProfile.confusions?.length ?? 0) > 0 ? (
+                  <div className="fire-log-list">
+                    {(activeProfile.confusions ?? []).slice(0, 6).map((c, i) => (
+                      <div key={i} className="fire-log-row">
+                        <span>
+                          {SKILL_MAP[c.skillId]?.shortTitle}: <strong>{c.expected}</strong> ↔ {c.chosen}
+                        </span>
+                        <span className="fire-credit-tag">{c.count}×</span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="muted-note">Ei vielä toistuvia sekaannuspareja!</p>
+                )}
+              </div>
+
+              <div className="sim-box">
+                <div className="sim-head">
                   <Volume2 size={18} className="cyan-text" />
                   <div>
                     <strong>Suomenkielinen puheääni (Offline MP3)</strong>

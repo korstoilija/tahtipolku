@@ -1,14 +1,14 @@
 export type Domain = 'math' | 'reading';
+export type DomainFilter = Domain | 'all';
 
 export type SkillStatus = 'locked' | 'frontier' | 'learning' | 'mastered' | 'due';
+
+export type Modality = 'recognize' | 'write' | 'blend' | 'build' | 'manipulate';
 
 export interface PrereqEdge {
   /** Prerequisite skill ID */
   id: string;
-  /**
-   * FIRe weight (0..1): how strongly practicing the parent skill
-   * implicitly exercises this prerequisite.
-   */
+  /** FIRe weight (0..1) */
   weight: number;
 }
 
@@ -17,13 +17,12 @@ export interface SkillNode {
   domain: Domain;
   title: string;
   shortTitle: string;
-  tier: number; // 1..6 (bottom to top progression)
-  col: number; // Horizontal coordinate on constellation grid (0..4)
+  tier: number; // 1..6
+  col: number; // 0..4
   icon: string;
   tagline: string;
   scienceNote: string;
   prerequisites: PrereqEdge[];
-  /** Number of independent solves typically needed to reach mastery */
   masteryTarget: number;
 }
 
@@ -31,22 +30,22 @@ export interface SkillProgress {
   skillId: string;
   /** Mastery score in [0, 1]. >= 0.85 counts as mastered */
   mastery: number;
-  /** Memory stability half-life in days (FSRS-inspired) */
+  /** Memory stability half-life in days */
   stabilityDays: number;
   /** Timestamp (ms) of last explicit or strong implicit review */
   lastReviewedAt: number;
-  /** Total explicit attempts */
   attempts: number;
-  /** Total explicit correct answers */
   corrects: number;
-  /** Current consecutive correct streak */
   streak: number;
-  /** Cumulative implicit FIRe credit earned from higher-tier skills */
+  /** Consecutive fast, first-try, no-hint solves (drives Fast-Track Validation!) */
+  fluentStreak: number;
+  /** Modalities demonstrated cleanly on this skill */
+  demonstratedModalities?: Modality[];
   implicitCredit: number;
-  /** Rolling average response time in ms */
   avgResponseMs: number;
-  /** Whether initial placement came from adaptive diagnostic */
   inferredFromDiagnostic?: boolean;
+  /** Validated via fast-track fluent performance */
+  fastTracked?: boolean;
 }
 
 export interface FireCreditEvent {
@@ -55,6 +54,14 @@ export interface FireCreditEvent {
   targetSkillId: string;
   credit: number;
   preventedExplicitReview: boolean;
+}
+
+export interface ConfusionRecord {
+  expected: string;
+  chosen: string;
+  skillId: string;
+  count: number;
+  lastSeenAt: number;
 }
 
 export interface SessionSummary {
@@ -73,10 +80,10 @@ export interface LearnerProfile {
   name: string;
   avatar: string;
   createdAt: number;
-  /** Simulated time offset in days for testing spaced repetition & FIRe */
   simulatedDaysOffset: number;
   skills: Record<string, SkillProgress>;
   fireLog: FireCreditEvent[];
+  confusions?: ConfusionRecord[];
   recentSessions: SessionSummary[];
   totalStars: number;
   soundEnabled: boolean;
@@ -84,9 +91,9 @@ export interface LearnerProfile {
 }
 
 export type ScaffoldLevel = 0 | 1 | 2;
-// 2 = Worked visual guide / active scaffold
-// 1 = Light hint available on tap
-// 0 = Independent recall (faded scaffold)
+// 2 = Worked guide / strong scaffold (2 choices, animated writing stroke)
+// 1 = Light scaffold (3 choices, faint ghost guide)
+// 0 = Independent mastery (4 choices, blank freehand slate — Karin James fMRI!)
 
 export interface QuestItem {
   id: string;
@@ -94,6 +101,8 @@ export interface QuestItem {
   role: 'target' | 'review' | 'interleave' | 'remediation';
   scaffoldLevel: ScaffoldLevel;
   difficulty: 1 | 2 | 3;
+  preferredModality?: Modality;
+  confusionContrast?: { expected: string; distractor: string };
 }
 
 export interface QuestSession {
@@ -119,6 +128,7 @@ export interface DiagnosticState {
 
 export type Challenge =
   | TenFrameChallenge
+  | CuisenaireChallenge
   | DotSubitizeChallenge
   | CompareQuantityChallenge
   | NumberLineChallenge
@@ -129,11 +139,13 @@ export type Challenge =
   | ChoiceChallenge
   | PhonicsBlendChallenge
   | PhonicsBuildChallenge
+  | WritingChallenge
   | MorphemeSnapChallenge;
 
 export interface BaseChallenge {
   id: string;
   skillId: string;
+  modality?: Modality;
   prompt: string;
   spokenPrompt?: string;
   workedExample?: string;
@@ -144,19 +156,34 @@ export interface BaseChallenge {
 export interface TenFrameChallenge extends BaseChallenge {
   kind: 'ten-frame';
   frameSize: 5 | 10 | 20;
-  /** Pre-filled glowing stars (locked) */
   initialCount: number;
-  /** Target total stars the learner must tap/build */
   targetTotal: number;
-  /** Visual accent color for added counters */
   mode: 'build-total' | 'make-target' | 'add-bridge';
   equationHint?: string;
+}
+
+/**
+ * Proportional Cuisenaire length bars:
+ * Visually snap colored proportional rods to match target bar length —
+ * impossible to reward-hack, zero Check button needed!
+ */
+export interface CuisenaireChallenge extends BaseChallenge {
+  kind: 'cuisenaire';
+  /** Target total length (e.g. 5, 10, 12, 15) */
+  targetLength: number;
+  /** Pre-placed starting rod length (e.g. 3 in "3 + ? = 10") or 0 */
+  givenLength: number;
+  /** Available rod lengths in the tray to snap in */
+  trayRods: number[];
+  /** Optional equation display (e.g. "3 + ? = 10" or "3 × 4") */
+  equationLabel?: string;
+  /** If > 1, child snaps `repeatCount` equal rods (multiplication!) */
+  repeatEqualRod?: { rodLength: number; count: number };
 }
 
 export interface DotSubitizeChallenge extends BaseChallenge {
   kind: 'dot-subitize';
   dots: Array<{ x: number; y: number; color?: string }>;
-  /** Flash briefly on harder levels to train true subitizing (ms, 0 = always visible) */
   flashMs: number;
   answer: number;
   choices: number[];
@@ -178,7 +205,7 @@ export interface NumberLineChallenge extends BaseChallenge {
   min: number;
   max: number;
   start: number;
-  jump: number; // positive or negative
+  jump: number;
   answer: number;
 }
 
@@ -209,7 +236,6 @@ export interface FractionBarChallenge extends BaseChallenge {
 
 export interface BalanceScaleChallenge extends BaseChallenge {
   kind: 'balance-scale';
-  /** Equation: coef * x + leftConst = rightConst */
   coef: number;
   leftConst: number;
   rightConst: number;
@@ -234,7 +260,6 @@ export interface ChoiceChallenge extends BaseChallenge {
 
 export interface PhonicsBlendChallenge extends BaseChallenge {
   kind: 'phonics-blend';
-  /** Individual grapheme/phoneme tiles the child taps to hear & blend */
   tiles: Array<{ grapheme: string; phonemeSpeak: string }>;
   targetWord: string;
   choices: Array<{ id: string; word: string; emoji: string }>;
@@ -246,10 +271,22 @@ export interface PhonicsBuildChallenge extends BaseChallenge {
   targetWord: string;
   emoji: string;
   speakWord: string;
-  /** Ordered correct tile graphemes */
   solutionTiles: string[];
-  /** Bank of available tiles (includes distractors) */
   bankTiles: Array<{ id: string; grapheme: string; phonemeSpeak: string }>;
+}
+
+/**
+ * Karin James fMRI-backed Freehand Writing Canvas:
+ * Stage 2 = animated guide + soft rail; Stage 1 = faint ghost; Stage 0 = blank slate + corner model!
+ */
+export interface WritingChallenge extends BaseChallenge {
+  kind: 'writing';
+  /** Single character to draw ('A'..'Ö', '0'..'9') */
+  targetGlyph: string;
+  /** Optional context emoji + word (e.g. ☀️ + "aurinko") */
+  contextEmoji?: string;
+  contextWord?: string;
+  speakAudio?: string;
 }
 
 export interface MorphemeSnapChallenge extends BaseChallenge {

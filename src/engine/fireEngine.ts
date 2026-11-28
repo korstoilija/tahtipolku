@@ -1,7 +1,9 @@
 import { getAncestorWeights, SKILL_MAP } from './curriculum';
 import type {
+  ConfusionRecord,
   FireCreditEvent,
   LearnerProfile,
+  Modality,
   ScaffoldLevel,
   SkillProgress,
   SkillStatus,
@@ -24,6 +26,8 @@ export function createEmptySkillProgress(skillId: string, nowMs: number): SkillP
     attempts: 0,
     corrects: 0,
     streak: 0,
+    fluentStreak: 0,
+    demonstratedModalities: [],
     implicitCredit: 0,
     avgResponseMs: 0,
   };
@@ -42,6 +46,7 @@ export function createLearnerProfile(
     simulatedDaysOffset: 0,
     skills: {},
     fireLog: [],
+    confusions: [],
     recentSessions: [],
     totalStars: 0,
     soundEnabled: true,
@@ -51,7 +56,6 @@ export function createLearnerProfile(
 
 /**
  * Exponential forgetting curve: R(t) = 2^(-t / S)
- * where t = elapsed days since last review and S = stability half-life in days.
  */
 export function computeRetrievability(
   progress: SkillProgress | undefined,
@@ -65,9 +69,6 @@ export function computeRetrievability(
   return Math.pow(2, -elapsedDays / stability);
 }
 
-/**
- * Effective strength combines mastery and current memory retrievability.
- */
 export function isSkillMastered(progress: SkillProgress | undefined): boolean {
   return Boolean(progress && progress.mastery >= MASTERY_THRESHOLD);
 }
@@ -90,10 +91,8 @@ export function getSkillStatus(
     return isSkillDue(prog, nowMs) ? 'due' : 'mastered';
   }
 
-  // Check if all direct prerequisites are mastered
   const prereqsMet = node.prerequisites.every((p) => isSkillMastered(profile.skills[p.id]));
   if (!prereqsMet) {
-    // Even if a skill had some attempts (e.g. via exploration), keep unlocked if partially learned
     if (prog && prog.attempts > 0) return 'learning';
     return 'locked';
   }
@@ -109,6 +108,12 @@ export interface AttemptOutcome {
   responseMs: number;
   scaffoldLevel: ScaffoldLevel;
   usedHint?: boolean;
+  /** Number of wrong taps before finding the right answer in error-correcting mode */
+  mistakesBeforeSolve?: number;
+  /** Modality used (recognize / write / blend / build / manipulate) */
+  modality?: Modality;
+  /** Optional confusion pair if learner tapped a specific wrong option */
+  confusion?: { expected: string; chosen: string };
 }
 
 export interface AttemptResult {
@@ -116,13 +121,19 @@ export interface AttemptResult {
   previousMastery: number;
   newMastery: number;
   newlyMastered: boolean;
+  fastTracked: boolean;
+  wasSpamGuess: boolean;
   fireEvents: FireCreditEvent[];
   weakestPrereqForRemediation: string | null;
 }
 
 /**
- * Records a learner's attempt on a skill, updating mastery, memory stability,
- * and propagating FIRe (Fractional Implicit Repetition) down prerequisite edges.
+ * Records a learner's attempt with:
+ * 1. Anti-Guessing protection (mistakesBeforeSolve > 0 or rapid spam-taps < 650ms withhold mastery!)
+ * 2. Fast-Track Validation (2 consecutive clean, fluent first-try solves on Tier 1-2 or 3 on Tier 3+
+ *    immediately validates mastery so a kid who already knows letters/numbers/addition flies ahead!)
+ * 3. Confusion-Pair Memory (records exact mix-ups like K vs P or tuli vs tuuli)
+ * 4. FIRe (Fractional Implicit Repetition) down prerequisite edges
  */
 export function recordAttempt(
   profile: LearnerProfile,
@@ -137,6 +148,8 @@ export function recordAttempt(
       previousMastery: 0,
       newMastery: 0,
       newlyMastered: false,
+      fastTracked: false,
+      wasSpamGuess: false,
       fireEvents: [],
       weakestPrereqForRemediation: null,
     };
@@ -146,35 +159,99 @@ export function recordAttempt(
   const previousMastery = prev.mastery;
   const retrievabilityBefore = computeRetrievability(prev, nowMs);
 
+  const mistakes = outcome.mistakesBeforeSolve ?? 0;
+  const cleanFirstTry = outcome.correct && mistakes === 0 && !outcome.usedHint;
+  // Detect random mashing: solved after multiple errors in < 1.2s, or single-tap in < 450ms
+  const wasSpamGuess =
+    (mistakes >= 2 && outcome.responseMs < 2200) ||
+    (outcome.correct && outcome.responseMs < 420 && outcome.modality === 'recognize');
+
   const nextSkills: Record<string, SkillProgress> = { ...profile.skills };
   const fireEvents: FireCreditEvent[] = [];
 
-  // Calculate mastery delta — never brutally punitive (no IXL "drop 20 points" rage spiral!)
+  // Record confusion pair if provided
+  let nextConfusions: ConfusionRecord[] = [...(profile.confusions ?? [])];
+  if (outcome.confusion && outcome.confusion.expected !== outcome.confusion.chosen) {
+    const idx = nextConfusions.findIndex(
+      (c) =>
+        c.skillId === skillId &&
+        c.expected === outcome.confusion!.expected &&
+        c.chosen === outcome.confusion!.chosen
+    );
+    if (idx >= 0) {
+      nextConfusions[idx] = {
+        ...nextConfusions[idx],
+        count: nextConfusions[idx].count + 1,
+        lastSeenAt: nowMs,
+      };
+    } else {
+      nextConfusions.unshift({
+        skillId,
+        expected: outcome.confusion.expected,
+        chosen: outcome.confusion.chosen,
+        count: 1,
+        lastSeenAt: nowMs,
+      });
+    }
+    nextConfusions = nextConfusions.slice(0, 60);
+  }
+
   const baseGain = 1 / Math.max(3, node.masteryTarget);
-  const scaffoldFactor = outcome.scaffoldLevel === 2 ? 0.65 : outcome.usedHint ? 0.72 : 1.0;
-  const fluencyBonus = outcome.correct && outcome.responseMs < 7500 ? 0.04 : 0;
+  const scaffoldFactor = outcome.scaffoldLevel === 2 ? 0.72 : outcome.usedHint ? 0.65 : 1.0;
 
-  let newMastery: number;
+  let newMastery = prev.mastery;
   let newStability = prev.stabilityDays;
-  let newStreak: number;
+  let newStreak = prev.streak;
+  let newFluentStreak = prev.fluentStreak ?? 0;
+  let fastTracked = false;
 
-  if (outcome.correct) {
+  const demonstrated = new Set<Modality>(prev.demonstratedModalities ?? []);
+
+  if (outcome.correct && mistakes === 0 && !wasSpamGuess) {
     newStreak = prev.streak + 1;
-    const gain = baseGain * scaffoldFactor + fluencyBonus;
+    if (outcome.modality) demonstrated.add(outcome.modality);
+
+    // Genuine fluent solve (thoughtful, accurate, within 9s)
+    const isFluent = cleanFirstTry && outcome.responseMs >= 650 && outcome.responseMs <= 9500;
+    newFluentStreak = isFluent ? newFluentStreak + 1 : 0;
+
+    // Generative modalities (writing, building, blending) give stronger mastery signal than tapping!
+    const modalityBonus =
+      outcome.modality === 'write' || outcome.modality === 'build' ? 1.25 : 1.0;
+
+    const gain = baseGain * scaffoldFactor * modalityBonus + (isFluent ? 0.06 : 0);
     newMastery = Math.min(1, prev.mastery + gain);
 
-    // Spacing effect: recalling when retrievability has dipped strengthens memory MORE
+    // FAST-TRACK VALIDATION:
+    // If she already knows a foundational skill (Tier 1-2: 2 clean fluent solves in a row;
+    // Tier 3+: 3 clean fluent solves in a row), validate mastery right away instead of boring drilling!
+    const fastTrackThreshold = node.tier <= 2 ? 2 : 3;
+    if (newFluentStreak >= fastTrackThreshold && newMastery < MASTERY_THRESHOLD) {
+      newMastery = 0.9;
+      fastTracked = true;
+    }
+
     const spacingMultiplier =
       prev.mastery >= MASTERY_THRESHOLD
         ? 1.55 + (1 - retrievabilityBefore) * 1.4
-        : 1.25;
+        : fastTracked
+          ? 2.2
+          : 1.3;
     newStability = Math.min(180, Math.max(1, prev.stabilityDays * spacingMultiplier));
-  } else {
+  } else if (outcome.correct && (mistakes > 0 || wasSpamGuess)) {
+    // Error-corrected or suspected spam tap:
+    // She gets to move on cleanly after finding the real answer,
+    // BUT no mastery inflation from guessing!
     newStreak = 0;
-    // Gentle dip: keeps confidence intact while ensuring real mastery before advancing
-    const penalty = prev.mastery >= MASTERY_THRESHOLD ? 0.08 : 0.06;
+    newFluentStreak = 0;
+    newMastery = prev.mastery; // Hold steady — no reward hacking!
+    newStability = Math.max(0.8, prev.stabilityDays * 0.85);
+  } else {
+    // Explicit miss
+    newStreak = 0;
+    newFluentStreak = 0;
+    const penalty = prev.mastery >= MASTERY_THRESHOLD ? 0.08 : 0.05;
     newMastery = Math.max(0.05, prev.mastery - penalty);
-    // Shorten stability so the skill returns sooner for spaced reinforcement
     newStability = Math.max(0.8, prev.stabilityDays * 0.6);
   }
 
@@ -189,14 +266,17 @@ export function recordAttempt(
     stabilityDays: Number(newStability.toFixed(2)),
     lastReviewedAt: nowMs,
     attempts: prev.attempts + 1,
-    corrects: prev.corrects + (outcome.correct ? 1 : 0),
+    corrects: prev.corrects + (cleanFirstTry && !wasSpamGuess ? 1 : 0),
     streak: newStreak,
+    fluentStreak: newFluentStreak,
+    demonstratedModalities: Array.from(demonstrated),
     avgResponseMs: nextAvgMs,
     inferredFromDiagnostic: false,
+    fastTracked: prev.fastTracked || fastTracked,
   };
 
   // --- FIRe (Fractional Implicit Repetition) Propagation ---
-  if (outcome.correct && !outcome.usedHint) {
+  if (cleanFirstTry && !wasSpamGuess) {
     const ancestors = getAncestorWeights(skillId, 0.12);
     for (const [ancestorId, weight] of ancestors.entries()) {
       const ancPrev = nextSkills[ancestorId];
@@ -204,11 +284,9 @@ export function recordAttempt(
 
       const wasDue = isSkillDue(ancPrev, nowMs);
       const elapsedMs = Math.max(0, nowMs - ancPrev.lastReviewedAt);
-      // Slide lastReviewedAt forward proportionally to FIRe weight (full refresh if weight >= 0.5)
       const refreshFraction = Math.min(1, weight * 1.6);
       const nextLastReviewed = ancPrev.lastReviewedAt + elapsedMs * refreshFraction;
 
-      // Also extend stability fractionally when implicit review catches a decaying skill
       const ancR = computeRetrievability(ancPrev, nowMs);
       const stabilityBoost = 1 + weight * (0.35 + (1 - ancR) * 0.5);
       const nextAncStability = Math.min(180, ancPrev.stabilityDays * stabilityBoost);
@@ -233,9 +311,8 @@ export function recordAttempt(
   }
 
   // --- Targeted Prerequisite Remediation Check ---
-  // If learner misses on a skill, check if a direct prerequisite is rusty/due.
   let weakestPrereqForRemediation: string | null = null;
-  if (!outcome.correct && node.prerequisites.length > 0) {
+  if ((!outcome.correct || mistakes >= 2) && node.prerequisites.length > 0) {
     let worstScore = Infinity;
     for (const prereq of node.prerequisites) {
       const pProg = nextSkills[prereq.id];
@@ -254,8 +331,11 @@ export function recordAttempt(
   const updatedProfile: LearnerProfile = {
     ...profile,
     skills: nextSkills,
+    confusions: nextConfusions,
     fireLog: [...fireEvents, ...profile.fireLog].slice(0, 80),
-    totalStars: profile.totalStars + (outcome.correct ? (newlyMastered ? 5 : 1) : 0),
+    totalStars:
+      profile.totalStars +
+      (cleanFirstTry && !wasSpamGuess ? (newlyMastered ? 5 : 1) : 0),
   };
 
   return {
@@ -263,22 +343,18 @@ export function recordAttempt(
     previousMastery,
     newMastery,
     newlyMastered,
+    fastTracked,
+    wasSpamGuess,
     fireEvents,
     weakestPrereqForRemediation,
   };
 }
 
-/**
- * Recommends scaffolding level based on worked-example fading science:
- * - New/unfamiliar skills start at level 2 (worked visual guide)
- * - Developing skills use level 1 (hint on demand)
- * - Near-mastered/mastered skills fade to level 0 (pure active recall)
- */
 export function getRecommendedScaffoldLevel(
   progress: SkillProgress | undefined
 ): ScaffoldLevel {
   if (!progress || progress.attempts === 0) return 2;
-  if (progress.mastery < 0.45 || progress.streak === 0) return 2;
+  if (progress.mastery < 0.42 || progress.streak === 0) return 2;
   if (progress.mastery < 0.78) return 1;
   return 0;
 }
@@ -287,6 +363,6 @@ export function getRecommendedDifficulty(
   progress: SkillProgress | undefined
 ): 1 | 2 | 3 {
   if (!progress || progress.mastery < 0.35) return 1;
-  if (progress.mastery < 0.75) return 2;
+  if (progress.mastery < 0.72) return 2;
   return 3;
 }

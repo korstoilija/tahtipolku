@@ -1,4 +1,4 @@
-import type { Challenge } from '../engine/types';
+import type { Challenge, Modality } from '../engine/types';
 
 function pick<T>(arr: T[]): T {
   return arr[Math.floor(Math.random() * arr.length)];
@@ -142,10 +142,37 @@ const CLUSTER_WORDS: FiWordSpec[] = [
   { word: 'sormi', emoji: '☝️', tiles: [{ g: 'sor', say: 'sor' }, { g: 'mi', say: 'mi' }] },
 ];
 
-function makeLetterSetChallenge(skillId: string, letters: string[]): Challenge {
+function makeLetterSetChallenge(
+  skillId: string,
+  letters: string[],
+  difficulty: 1 | 2 | 3,
+  preferredModality?: Modality
+): Challenge {
   const target = pick(letters);
   const info = FI_LETTERS[target];
-  const distractors = shuffle(letters.filter((l) => l !== target)).slice(0, 3);
+  const upper = target.toUpperCase();
+
+  // Karin James fMRI-backed Freehand Letter Drawing!
+  if (preferredModality === 'write') {
+    return {
+      id: uid(skillId),
+      skillId,
+      modality: 'write',
+      kind: 'writing',
+      targetGlyph: upper,
+      contextEmoji: info.emoji,
+      contextWord: info.word,
+      speakAudio: `Piirrä kirjain ${upper}!`,
+      prompt: `Piirrä ${upper}`,
+      spokenPrompt: `Piirrä kirjain ${upper}!`,
+      hint: `Kirjain ${upper}`,
+      explanation: `${info.word}!`,
+    };
+  }
+
+  // Adaptive choice count (Ekapeli research: start with 2-3, scale to 4!)
+  const choiceCount = difficulty === 1 ? 3 : 4;
+  const distractors = shuffle(letters.filter((l) => l !== target)).slice(0, choiceCount - 1);
   const choices = shuffle([target, ...distractors]).map((l) => ({
     id: l,
     label: l.toUpperCase(),
@@ -156,6 +183,7 @@ function makeLetterSetChallenge(skillId: string, letters: string[]): Challenge {
   return {
     id: uid(skillId),
     skillId,
+    modality: 'recognize',
     kind: 'choice',
     visualBadge: info.emoji,
     audioWord: info.word,
@@ -163,14 +191,15 @@ function makeLetterSetChallenge(skillId: string, letters: string[]): Challenge {
     spokenPrompt: `Millä kirjaimella alkaa sana ${info.word}?`,
     choices,
     answerId: target,
-    hint: `Kirjain ${target.toUpperCase()}`,
+    hint: `Kirjain ${upper}`,
     explanation: `${info.word}!`,
   };
 }
 
-function makeBlendFromPool(skillId: string, pool: FiWordSpec[]): Challenge {
+function makeBlendFromPool(skillId: string, pool: FiWordSpec[], difficulty: 1 | 2 | 3 = 2): Challenge {
   const item = pick(pool);
-  const distractors = shuffle(pool.filter((w) => w.word !== item.word)).slice(0, 3);
+  const choiceCount = difficulty === 1 ? 2 : difficulty === 2 ? 3 : 4;
+  const distractors = shuffle(pool.filter((w) => w.word !== item.word)).slice(0, choiceCount - 1);
   const choices = shuffle([item, ...distractors]).map((w) => ({
     id: w.word,
     word: w.word,
@@ -180,13 +209,14 @@ function makeBlendFromPool(skillId: string, pool: FiWordSpec[]): Challenge {
   return {
     id: uid(skillId),
     skillId,
+    modality: 'blend',
     kind: 'phonics-blend',
     tiles: item.tiles.map((t) => ({ grapheme: t.g, phonemeSpeak: t.say })),
     targetWord: item.word,
     choices,
     answerId: item.word,
-    prompt: 'Paina paloja ja löydä kuva!',
-    spokenPrompt: 'Paina paloja yksi kerrallaan ja löydä oikea kuva!',
+    prompt: 'Liu’uta ja löydä kuva!',
+    spokenPrompt: 'Liu’uta sormea palojen yli ja löydä oikea kuva!',
     hint: `${item.word}!`,
     explanation: `${item.word}!`,
   };
@@ -217,7 +247,11 @@ function makeBuildFromPool(skillId: string, pool: FiWordSpec[], distractorSyllab
   };
 }
 
-export function generateReadingChallenge(skillId: string, difficulty: 1 | 2 | 3): Challenge {
+export function generateReadingChallenge(
+  skillId: string,
+  difficulty: 1 | 2 | 3,
+  preferredModality?: Modality
+): Challenge {
   switch (skillId) {
     case 'r-rhymes': {
       const item = pick(FI_RHYMES);
@@ -287,16 +321,18 @@ export function generateReadingChallenge(skillId: string, difficulty: 1 | 2 | 3)
     }
 
     case 'r-satpin':
-      return makeLetterSetChallenge(skillId, ['a', 'i', 'o', 'u', 'e']);
+      return makeLetterSetChallenge(skillId, ['a', 'i', 'o', 'u', 'e'], difficulty, preferredModality);
     case 'r-mdgock':
-      return makeLetterSetChallenge(skillId, ['s', 'n', 't', 'l', 'm', 'k']);
+      return makeLetterSetChallenge(skillId, ['s', 'n', 't', 'l', 'm', 'k'], difficulty, preferredModality);
     case 'r-eurhb':
-      return makeLetterSetChallenge(skillId, ['p', 'r', 'v', 'h', 'j', 'ä', 'ö', 'y']);
+      return makeLetterSetChallenge(skillId, ['p', 'r', 'v', 'h', 'j', 'ä', 'ö', 'y'], difficulty, preferredModality);
     case 'r-vwxyz':
-      return makeLetterSetChallenge(skillId, ['d', 'g', 'b', 'f', 'c', 'w']);
+      return makeLetterSetChallenge(skillId, ['d', 'g', 'b', 'f', 'c', 'w'], difficulty, preferredModality);
 
     case 'r-cvc-blend':
-      return makeBlendFromPool(skillId, TWO_SYLLABLE_WORDS);
+      return preferredModality === 'build'
+        ? makeBuildFromPool(skillId, TWO_SYLLABLE_WORDS, ['sa', 'mi', 'ko', 'pu', 'li', 'no'])
+        : makeBlendFromPool(skillId, TWO_SYLLABLE_WORDS, difficulty);
 
     case 'r-cvc-spell':
       return makeBuildFromPool(skillId, TWO_SYLLABLE_WORDS, ['sa', 'mi', 'ko', 'pu', 'li', 'no']);
@@ -326,29 +362,29 @@ export function generateReadingChallenge(skillId: string, difficulty: 1 | 2 | 3)
     }
 
     case 'r-digraphs':
-      return difficulty <= 2
-        ? makeBlendFromPool(skillId, DIPHTHONG_WORDS)
-        : makeBuildFromPool(skillId, DIPHTHONG_WORDS, ['au', 'oi', 'ei', 'uo', 'ka', 'ta']);
+      return preferredModality === 'build' || difficulty === 3
+        ? makeBuildFromPool(skillId, DIPHTHONG_WORDS, ['au', 'oi', 'ei', 'uo', 'ka', 'ta'])
+        : makeBlendFromPool(skillId, DIPHTHONG_WORDS, difficulty);
 
     case 'r-blends':
-      return difficulty <= 2
-        ? makeBlendFromPool(skillId, DOUBLE_CONS_WORDS)
-        : makeBuildFromPool(skillId, DOUBLE_CONS_WORDS, ['kis', 'pal', 'kuk', 'tu', 'sa', 'lo']);
+      return preferredModality === 'build' || difficulty === 3
+        ? makeBuildFromPool(skillId, DOUBLE_CONS_WORDS, ['kis', 'pal', 'kuk', 'tu', 'sa', 'lo'])
+        : makeBlendFromPool(skillId, DOUBLE_CONS_WORDS, difficulty);
 
     case 'r-magic-e':
-      return difficulty <= 2
-        ? makeBlendFromPool(skillId, LONG_VOWEL_WORDS)
-        : makeBuildFromPool(skillId, LONG_VOWEL_WORDS, ['hii', 'tuu', 'saa', 'ri', 'li', 'ni']);
+      return preferredModality === 'build' || difficulty === 3
+        ? makeBuildFromPool(skillId, LONG_VOWEL_WORDS, ['hii', 'tuu', 'saa', 'ri', 'li', 'ni'])
+        : makeBlendFromPool(skillId, LONG_VOWEL_WORDS, difficulty);
 
     case 'r-vowel-teams':
-      return difficulty <= 2
-        ? makeBlendFromPool(skillId, THREE_SYLLABLE_WORDS)
-        : makeBuildFromPool(skillId, THREE_SYLLABLE_WORDS, ['ko', 'na', 'la', 'si', 'pe']);
+      return preferredModality === 'build' || difficulty === 3
+        ? makeBuildFromPool(skillId, THREE_SYLLABLE_WORDS, ['ko', 'na', 'la', 'si', 'pe'])
+        : makeBlendFromPool(skillId, THREE_SYLLABLE_WORDS, difficulty);
 
     case 'r-r-controlled':
-      return difficulty <= 2
-        ? makeBlendFromPool(skillId, CLUSTER_WORDS)
-        : makeBuildFromPool(skillId, CLUSTER_WORDS, ['täh', 'lin', 'kar', 'pu', 'ti', 'vi']);
+      return preferredModality === 'build' || difficulty === 3
+        ? makeBuildFromPool(skillId, CLUSTER_WORDS, ['täh', 'lin', 'kar', 'pu', 'ti', 'vi'])
+        : makeBlendFromPool(skillId, CLUSTER_WORDS, difficulty);
 
     case 'r-compounds': {
       const items = [

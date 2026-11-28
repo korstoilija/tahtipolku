@@ -90,9 +90,18 @@ const PHRASES = [
   'Katso tarkasti, siellä loistaa yksi tähti!',
   ...[2, 3, 4, 5, 6].map((n) => `Laske rauhassa, niitä on ${n}.`),
 
-  ...[2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `Laita ruudukkoon ${n} tähteä, ja paina sitten vihreää nappia.`),
-  ...[2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `Paina ${n} ruutua, ja paina sitten vihreää nappia.`),
+  ...[2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `Laita ruudukkoon ${n} tähteä.`),
+  ...[2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `Paina ${n} ruutua.`),
   ...[2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `${n} tähteä!`),
+  ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `Piirrä numero ${n}!`),
+  ...['A', 'I', 'O', 'U', 'E', 'S', 'N', 'T', 'L', 'M', 'K', 'P', 'R', 'V', 'H', 'J', 'Ä', 'Ö', 'Y', 'D', 'G', 'B', 'F', 'C', 'W'].map(
+    (ch) => `Piirrä kirjain ${ch}!`
+  ),
+  'Valitse sopiva palikka, jotta palkki täyttyy!',
+  'Valitse palikka, joka täyttää tyhjän kohdan!',
+  'Rakenna palkki samanlaisista paloista!',
+  'Valitse samanpituisia palikoita peräkkäin!',
+  'Liu’uta sormea palojen yli ja löydä oikea kuva!',
 
   'Kummalla puolella on enemmän tähtiä, vai onko yhtä paljon?',
   'Kumpi luku on suurempi, vai ovatko ne yhtä suuret?',

@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, Eye, Minus, Plus, RotateCcw } from 'lucide-react';
-import { playPop, playTap } from '../../audio/soundEngine';
+import { Eye, Minus, Plus, RotateCcw } from 'lucide-react';
+import { playGentleNudge, playPop, playTap } from '../../audio/soundEngine';
 import type {
   ArrayBuilderChallenge,
   BalanceScaleChallenge,
   CompareQuantityChallenge,
+  CuisenaireChallenge,
   DotSubitizeChallenge,
   FractionBarChallenge,
   NumberLineChallenge,
@@ -13,26 +14,182 @@ import type {
   TenFrameChallenge,
 } from '../../engine/types';
 
+export interface SolveMeta {
+  mistakes: number;
+  confusion?: { expected: string; chosen: string };
+}
+
 interface BaseProps {
   soundEnabled: boolean;
   scaffoldLevel: ScaffoldLevel;
   locked: boolean;
-  onSubmit: (isCorrect: boolean) => void;
+  /** Called automatically the instant the child solves the manipulative (0 extra Check/Continue clicks!) */
+  onSolve: (meta: SolveMeta) => void;
 }
 
+const ROD_COLORS: Record<number, string> = {
+  1: '#e2e8f0',
+  2: '#fb7185',
+  3: '#34d399',
+  4: '#a78bfa',
+  5: '#ffd166',
+  6: '#2dd4bf',
+  7: '#38bdf8',
+  8: '#f472b6',
+  9: '#818cf8',
+  10: '#fb923c',
+};
+
 // =========================================================================
-// 1. TEN-FRAME (5, 10, 20)
+// 1. PROPORTIONAL CUISENAIRE BARS (Embodied Magnitude + Multiplication! Zero Check Button!)
+// =========================================================================
+export const CuisenaireBarView: React.FC<BaseProps & { challenge: CuisenaireChallenge }> = ({
+  challenge,
+  soundEnabled,
+  locked,
+  onSolve,
+}) => {
+  const [placedRods, setPlacedRods] = useState<number[]>([]);
+  const [bounceRod, setBounceRod] = useState<number | null>(null);
+  const [mistakes, setMistakes] = useState(0);
+
+  useEffect(() => {
+    setPlacedRods([]);
+    setBounceRod(null);
+    setMistakes(0);
+  }, [challenge.id]);
+
+  const currentTotal =
+    challenge.givenLength + placedRods.reduce((acc, v) => acc + v, 0);
+
+  const handleRodTap = (len: number) => {
+    if (locked) return;
+    const nextTotal = currentTotal + len;
+
+    // If repeatEqualRod (multiplication!), only allow matching equal rod length
+    if (challenge.repeatEqualRod && len !== challenge.repeatEqualRod.rodLength) {
+      playGentleNudge(soundEnabled);
+      setBounceRod(len);
+      setMistakes((m) => m + 1);
+      window.setTimeout(() => setBounceRod(null), 420);
+      return;
+    }
+
+    if (nextTotal > challenge.targetLength) {
+      // Physically overflows the bar! Bounce gently back so she feels length magnitude.
+      playGentleNudge(soundEnabled);
+      setBounceRod(len);
+      setMistakes((m) => m + 1);
+      window.setTimeout(() => setBounceRod(null), 420);
+      return;
+    }
+
+    const nextRods = [...placedRods, len];
+    setPlacedRods(nextRods);
+    playPop(soundEnabled, nextRods.length + 1);
+
+    if (nextTotal === challenge.targetLength) {
+      onSolve({ mistakes });
+    }
+  };
+
+  return (
+    <div className="manipulative-stack">
+      {challenge.equationLabel && (
+        <div className="equation-pill">{challenge.equationLabel}</div>
+      )}
+
+      {/* Target Reference Bar */}
+      <div className="cuis-track-group">
+        <div className="cuis-target-bar">
+          <span className="cuis-target-num">{challenge.targetLength}</span>
+          <div
+            className="cuis-notches"
+            style={{ gridTemplateColumns: `repeat(${challenge.targetLength}, 1fr)` }}
+          >
+            {Array.from({ length: challenge.targetLength }, (_, i) => (
+              <span key={i} className="cuis-notch" />
+            ))}
+          </div>
+        </div>
+
+        {/* Child's Snap Rail */}
+        <div className="cuis-rail">
+          {challenge.givenLength > 0 && (
+            <div
+              className="cuis-rod is-given"
+              style={{
+                width: `${(challenge.givenLength / challenge.targetLength) * 100}%`,
+                backgroundColor: ROD_COLORS[challenge.givenLength] ?? '#ffd166',
+              }}
+            >
+              {challenge.givenLength}
+            </div>
+          )}
+
+          {placedRods.map((len, idx) => (
+            <button
+              key={idx}
+              type="button"
+              disabled={locked}
+              className="cuis-rod is-placed"
+              style={{
+                width: `${(len / challenge.targetLength) * 100}%`,
+                backgroundColor: ROD_COLORS[len] ?? '#5ce1e6',
+              }}
+              onClick={() => {
+                playTap(soundEnabled);
+                setPlacedRods((prev) => prev.filter((_, i) => i !== idx));
+              }}
+            >
+              {len}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Tactile Rod Tray */}
+      <div className="cuis-tray">
+        {challenge.trayRods.map((len, idx) => (
+          <button
+            key={`${len}-${idx}`}
+            type="button"
+            disabled={locked}
+            className={`cuis-tray-rod ${bounceRod === len ? 'is-shake' : ''}`}
+            style={{
+              width: `${Math.max(54, Math.min(200, len * 26))}px`,
+              backgroundColor: ROD_COLORS[len] ?? '#5ce1e6',
+            }}
+            onClick={() => handleRodTap(len)}
+          >
+            {len}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+// =========================================================================
+// 2. TEN-FRAME (Auto-Completing with Settle Anti-Mash!)
 // =========================================================================
 export const TenFrameView: React.FC<BaseProps & { challenge: TenFrameChallenge }> = ({
   challenge,
   soundEnabled,
   locked,
-  onSubmit,
+  onSolve,
 }) => {
   const [added, setAdded] = useState<number>(0);
+  const [mistakes, setMistakes] = useState(0);
+  const settleTimer = useRef<number | null>(null);
 
   useEffect(() => {
     setAdded(0);
+    setMistakes(0);
+    if (settleTimer.current) window.clearTimeout(settleTimer.current);
+    return () => {
+      if (settleTimer.current) window.clearTimeout(settleTimer.current);
+    };
   }, [challenge.id]);
 
   const total = challenge.initialCount + added;
@@ -40,10 +197,26 @@ export const TenFrameView: React.FC<BaseProps & { challenge: TenFrameChallenge }
 
   const handleCellTap = (slotIndex: number) => {
     if (locked || slotIndex < challenge.initialCount) return;
+    if (settleTimer.current) window.clearTimeout(settleTimer.current);
+
     const desiredAdded = slotIndex + 1 - challenge.initialCount;
     const nextAdded = desiredAdded === added ? added - 1 : desiredAdded;
-    setAdded(Math.max(0, Math.min(maxAdd, nextAdded)));
+    const clamped = Math.max(0, Math.min(maxAdd, nextAdded));
+    const nextTotal = challenge.initialCount + clamped;
+
+    setAdded(clamped);
     playPop(soundEnabled, slotIndex);
+
+    // Instant completion for "fill full frame" (Make 5 / Make 10); brief 480ms settle for open totals
+    if (nextTotal === challenge.targetTotal) {
+      const delay = challenge.targetTotal === challenge.frameSize ? 140 : 480;
+      settleTimer.current = window.setTimeout(() => {
+        onSolve({ mistakes });
+      }, delay);
+    } else if (nextTotal > challenge.targetTotal) {
+      setMistakes((m) => m + 1);
+      playGentleNudge(soundEnabled);
+    }
   };
 
   const renderFrame = (startIdx: number, size: number) => (
@@ -85,35 +258,28 @@ export const TenFrameView: React.FC<BaseProps & { challenge: TenFrameChallenge }
         )}
       </div>
 
-      <div className="control-row">
-        <div className="count-pill">{total}</div>
-        <button
-          type="button"
-          className="btn-check"
-          disabled={locked || total <= challenge.initialCount}
-          onClick={() => onSubmit(total === challenge.targetTotal)}
-          aria-label="Tarkista"
-        >
-          <Check size={28} strokeWidth={3} />
-        </button>
-      </div>
+      <div className="count-pill">{total}</div>
     </div>
   );
 };
 
 // =========================================================================
-// 2. DOT SUBITIZING
+// 3. DOT SUBITIZING (Error-Correcting 1-Tap Auto-Advance!)
 // =========================================================================
 export const DotSubitizeView: React.FC<BaseProps & { challenge: DotSubitizeChallenge }> = ({
   challenge,
   soundEnabled,
   locked,
-  onSubmit,
+  onSolve,
 }) => {
   const [hidden, setHidden] = useState(false);
+  const [wrongSet, setWrongSet] = useState<Set<number>>(() => new Set());
+  const [correctHit, setCorrectHit] = useState(false);
 
   useEffect(() => {
     setHidden(false);
+    setWrongSet(new Set());
+    setCorrectHit(false);
     if (challenge.flashMs > 0) {
       const t = window.setTimeout(() => setHidden(true), challenge.flashMs);
       return () => window.clearTimeout(t);
@@ -148,35 +314,53 @@ export const DotSubitizeView: React.FC<BaseProps & { challenge: DotSubitizeChall
         )}
       </div>
 
-      <div className="choice-grid cols-4">
-        {challenge.choices.map((num) => (
-          <button
-            key={num}
-            type="button"
-            disabled={locked}
-            className="choice-tile big-number"
-            onClick={() => {
-              playTap(soundEnabled);
-              onSubmit(num === challenge.answer);
-            }}
-          >
-            {num}
-          </button>
-        ))}
+      <div className={`choice-grid cols-${Math.min(4, challenge.choices.length)}`}>
+        {challenge.choices.map((num) => {
+          const isWrong = wrongSet.has(num);
+          const isWin = correctHit && num === challenge.answer;
+          return (
+            <button
+              key={num}
+              type="button"
+              disabled={locked || isWrong}
+              className={`choice-tile big-number ${isWrong ? 'is-wrong-dim' : ''} ${isWin ? 'is-win-pop' : ''}`}
+              onClick={() => {
+                if (num === challenge.answer) {
+                  setCorrectHit(true);
+                  onSolve({ mistakes: wrongSet.size });
+                } else {
+                  playGentleNudge(soundEnabled);
+                  setHidden(false); // Reveal dots if they were flashed!
+                  setWrongSet((prev) => new Set(prev).add(num));
+                }
+              }}
+            >
+              {num}
+            </button>
+          );
+        })}
       </div>
     </div>
   );
 };
 
 // =========================================================================
-// 3. COMPARE (<, =, >)
+// 4. COMPARE (<, =, > — Error-Correcting 1-Tap)
 // =========================================================================
 export const CompareView: React.FC<BaseProps & { challenge: CompareQuantityChallenge }> = ({
   challenge,
   soundEnabled,
   locked,
-  onSubmit,
+  onSolve,
 }) => {
+  const [wrongSet, setWrongSet] = useState<Set<string>>(() => new Set());
+  const [correctHit, setCorrectHit] = useState(false);
+
+  useEffect(() => {
+    setWrongSet(new Set());
+    setCorrectHit(false);
+  }, [challenge.id]);
+
   const renderSide = (count: number, visual: 'dots' | 'number' | 'fraction') => (
     <div className="compare-box">
       {visual === 'dots' ? (
@@ -197,45 +381,55 @@ export const CompareView: React.FC<BaseProps & { challenge: CompareQuantityChall
     <div className="manipulative-stack">
       <div className="compare-stage">
         {renderSide(challenge.leftCount, challenge.leftVisual)}
-        <div className="compare-slot">?</div>
+        <div className="compare-slot">{correctHit ? challenge.answer : '?'}</div>
         {renderSide(challenge.rightCount, challenge.rightVisual)}
       </div>
 
       <div className="choice-grid cols-3">
-        {(['<', '=', '>'] as const).map((sym) => (
-          <button
-            key={sym}
-            type="button"
-            disabled={locked}
-            className="choice-tile big-number"
-            onClick={() => {
-              playTap(soundEnabled);
-              onSubmit(sym === challenge.answer);
-            }}
-          >
-            {sym}
-          </button>
-        ))}
+        {(['<', '=', '>'] as const).map((sym) => {
+          const isWrong = wrongSet.has(sym);
+          const isWin = correctHit && sym === challenge.answer;
+          return (
+            <button
+              key={sym}
+              type="button"
+              disabled={locked || isWrong}
+              className={`choice-tile big-number ${isWrong ? 'is-wrong-dim' : ''} ${isWin ? 'is-win-pop' : ''}`}
+              onClick={() => {
+                if (sym === challenge.answer) {
+                  setCorrectHit(true);
+                  onSolve({ mistakes: wrongSet.size });
+                } else {
+                  playGentleNudge(soundEnabled);
+                  setWrongSet((prev) => new Set(prev).add(sym));
+                }
+              }}
+            >
+              {sym}
+            </button>
+          );
+        })}
       </div>
     </div>
   );
 };
 
 // =========================================================================
-// 4. NUMBER LINE
+// 5. NUMBER LINE (1-Tap Error-Correcting Hop — Zero Check Button!)
 // =========================================================================
 export const NumberLineView: React.FC<BaseProps & { challenge: NumberLineChallenge }> = ({
   challenge,
   soundEnabled,
   locked,
-  onSubmit,
+  onSolve,
 }) => {
   const [selected, setSelected] = useState<number | null>(null);
+  const [wrongTicks, setWrongTicks] = useState<Set<number>>(() => new Set());
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setSelected(null);
-    // Center the number line around challenge.start on compact iPhone screens
+    setWrongTicks(new Set());
     const el = scrollRef.current;
     if (el) {
       const span = Math.max(1, challenge.max - challenge.min);
@@ -265,6 +459,7 @@ export const NumberLineView: React.FC<BaseProps & { challenge: NumberLineChallen
           {ticks.map((val) => {
             const isStart = val === challenge.start;
             const isSelected = val === selected;
+            const isWrong = wrongTicks.has(val);
             const isZero = val === 0;
             const isLandmark = val % 5 === 0;
             const inPath =
@@ -277,14 +472,22 @@ export const NumberLineView: React.FC<BaseProps & { challenge: NumberLineChallen
               <button
                 key={val}
                 type="button"
-                disabled={locked}
+                disabled={locked || isWrong}
                 onClick={() => {
-                  setSelected(val);
-                  playPop(soundEnabled, val + 10);
+                  if (val === challenge.answer) {
+                    setSelected(val);
+                    playPop(soundEnabled, 6);
+                    onSolve({ mistakes: wrongTicks.size });
+                  } else {
+                    playGentleNudge(soundEnabled);
+                    setWrongTicks((prev) => new Set(prev).add(val));
+                  }
                 }}
                 className={`nl-tick ${isStart ? 'is-start' : ''} ${isSelected ? 'is-selected' : ''} ${
-                  isZero ? 'is-zero' : ''
-                } ${isLandmark ? 'is-landmark' : ''} ${inPath ? 'in-path' : ''}`}
+                  isWrong ? 'is-wrong-dim' : ''
+                } ${isZero ? 'is-zero' : ''} ${isLandmark ? 'is-landmark' : ''} ${
+                  inPath ? 'in-path' : ''
+                }`}
               >
                 <span className="nl-marker">
                   {isStart ? '★' : isSelected ? '●' : ''}
@@ -296,37 +499,46 @@ export const NumberLineView: React.FC<BaseProps & { challenge: NumberLineChallen
           })}
         </div>
       </div>
-
-      <button
-        type="button"
-        className="btn-check"
-        disabled={locked || selected === null}
-        onClick={() => onSubmit(selected === challenge.answer)}
-        aria-label="Tarkista"
-      >
-        <Check size={28} strokeWidth={3} />
-      </button>
     </div>
   );
 };
 
 // =========================================================================
-// 5. PLACE VALUE (Tens & Ones)
+// 6. PLACE VALUE (Auto-Settle Completion — Zero Check Button!)
 // =========================================================================
 export const PlaceValueView: React.FC<BaseProps & { challenge: PlaceValueChallenge }> = ({
   challenge,
   soundEnabled,
   scaffoldLevel,
   locked,
-  onSubmit,
+  onSolve,
 }) => {
   const [tens, setTens] = useState(challenge.initialTens ?? 0);
   const [ones, setOnes] = useState(challenge.initialOnes ?? 0);
+  const [mistakes, setMistakes] = useState(0);
+  const settleRef = useRef<number | null>(null);
 
   useEffect(() => {
     setTens(challenge.initialTens ?? 0);
     setOnes(challenge.initialOnes ?? 0);
+    setMistakes(0);
+    if (settleRef.current) window.clearTimeout(settleRef.current);
+    return () => {
+      if (settleRef.current) window.clearTimeout(settleRef.current);
+    };
   }, [challenge.id, challenge.initialTens, challenge.initialOnes]);
+
+  const checkAuto = (nextT: number, nextO: number) => {
+    if (settleRef.current) window.clearTimeout(settleRef.current);
+    const total = nextT * 10 + nextO;
+    if (total === challenge.targetNumber) {
+      settleRef.current = window.setTimeout(() => {
+        onSolve({ mistakes });
+      }, 420);
+    } else if (total > challenge.targetNumber) {
+      setMistakes((m) => m + 1);
+    }
+  };
 
   const currentTotal = tens * 10 + ones;
 
@@ -351,7 +563,9 @@ export const PlaceValueView: React.FC<BaseProps & { challenge: PlaceValueChallen
               disabled={locked || tens === 0}
               onClick={() => {
                 playTap(soundEnabled);
-                setTens((t) => Math.max(0, t - 1));
+                const next = Math.max(0, tens - 1);
+                setTens(next);
+                checkAuto(next, ones);
               }}
             >
               <Minus size={20} />
@@ -362,7 +576,9 @@ export const PlaceValueView: React.FC<BaseProps & { challenge: PlaceValueChallen
               disabled={locked || tens >= 9}
               onClick={() => {
                 playPop(soundEnabled, tens + 2);
-                setTens((t) => Math.min(9, t + 1));
+                const next = Math.min(9, tens + 1);
+                setTens(next);
+                checkAuto(next, ones);
               }}
             >
               <Plus size={18} /> 10
@@ -384,7 +600,9 @@ export const PlaceValueView: React.FC<BaseProps & { challenge: PlaceValueChallen
               disabled={locked || ones === 0}
               onClick={() => {
                 playTap(soundEnabled);
-                setOnes((o) => Math.max(0, o - 1));
+                const next = Math.max(0, ones - 1);
+                setOnes(next);
+                checkAuto(tens, next);
               }}
             >
               <Minus size={20} />
@@ -395,7 +613,9 @@ export const PlaceValueView: React.FC<BaseProps & { challenge: PlaceValueChallen
               disabled={locked || ones >= 15}
               onClick={() => {
                 playPop(soundEnabled, ones);
-                setOnes((o) => Math.min(15, o + 1));
+                const next = Math.min(15, ones + 1);
+                setOnes(next);
+                checkAuto(tens, next);
               }}
             >
               <Plus size={18} /> 1
@@ -404,38 +624,31 @@ export const PlaceValueView: React.FC<BaseProps & { challenge: PlaceValueChallen
         </div>
       </div>
 
-      <div className="control-row">
-        {scaffoldLevel >= 1 && <div className="count-pill">{currentTotal}</div>}
-        <button
-          type="button"
-          className="btn-check"
-          disabled={locked}
-          onClick={() => onSubmit(currentTotal === challenge.targetNumber)}
-          aria-label="Tarkista"
-        >
-          <Check size={28} strokeWidth={3} />
-        </button>
-      </div>
+      {scaffoldLevel >= 1 && <div className="count-pill">{currentTotal}</div>}
     </div>
   );
 };
 
 // =========================================================================
-// 6. ARRAY BUILDER
+// 7. ARRAY BUILDER (Multiplication — 1-Tap Instant Auto-Complete!)
 // =========================================================================
 export const ArrayBuilderView: React.FC<BaseProps & { challenge: ArrayBuilderChallenge }> = ({
   challenge,
   soundEnabled,
   locked,
-  onSubmit,
+  onSolve,
 }) => {
   const gridSize = 5;
   const [selRows, setSelRows] = useState(0);
   const [selCols, setSelCols] = useState(0);
+  const [wrongNums, setWrongNums] = useState<Set<number>>(() => new Set());
+  const [mistakes, setMistakes] = useState(0);
 
   useEffect(() => {
     setSelRows(0);
     setSelCols(0);
+    setWrongNums(new Set());
+    setMistakes(0);
   }, [challenge.id]);
 
   if (challenge.mode === 'count-array') {
@@ -452,20 +665,27 @@ export const ArrayBuilderView: React.FC<BaseProps & { challenge: ArrayBuilderCha
           ))}
         </div>
         <div className="choice-grid cols-4">
-          {(challenge.choices ?? []).map((n) => (
-            <button
-              key={n}
-              type="button"
-              disabled={locked}
-              className="choice-tile big-number"
-              onClick={() => {
-                playTap(soundEnabled);
-                onSubmit(n === challenge.answer);
-              }}
-            >
-              {n}
-            </button>
-          ))}
+          {(challenge.choices ?? []).map((n) => {
+            const isWrong = wrongNums.has(n);
+            return (
+              <button
+                key={n}
+                type="button"
+                disabled={locked || isWrong}
+                className={`choice-tile big-number ${isWrong ? 'is-wrong-dim' : ''}`}
+                onClick={() => {
+                  if (n === challenge.answer) {
+                    onSolve({ mistakes: wrongNums.size });
+                  } else {
+                    playGentleNudge(soundEnabled);
+                    setWrongNums((prev) => new Set(prev).add(n));
+                  }
+                }}
+              >
+                {n}
+              </button>
+            );
+          })}
         </div>
       </div>
     );
@@ -484,9 +704,18 @@ export const ArrayBuilderView: React.FC<BaseProps & { challenge: ArrayBuilderCha
                 disabled={locked}
                 className={`array-star-cell ${active ? 'active' : ''}`}
                 onClick={() => {
-                  setSelRows(r + 1);
-                  setSelCols(c + 1);
+                  const nr = r + 1;
+                  const nc = c + 1;
+                  setSelRows(nr);
+                  setSelCols(nc);
                   playPop(soundEnabled, r + c);
+                  const exact = nr === challenge.rows && nc === challenge.cols;
+                  const comm = nr === challenge.cols && nc === challenge.rows;
+                  if (exact || comm) {
+                    onSolve({ mistakes });
+                  } else {
+                    setMistakes((m) => m + 1);
+                  }
                 }}
               >
                 {active ? '★' : '·'}
@@ -496,41 +725,33 @@ export const ArrayBuilderView: React.FC<BaseProps & { challenge: ArrayBuilderCha
         )}
       </div>
 
-      <div className="control-row">
-        <div className="count-pill">
-          {selRows} × {selCols}
-        </div>
-        <button
-          type="button"
-          className="btn-check"
-          disabled={locked || selRows === 0}
-          onClick={() => {
-            const exact = selRows === challenge.rows && selCols === challenge.cols;
-            const commutative = selRows === challenge.cols && selCols === challenge.rows;
-            onSubmit(exact || commutative);
-          }}
-          aria-label="Tarkista"
-        >
-          <Check size={28} strokeWidth={3} />
-        </button>
+      <div className="count-pill">
+        {selRows} × {selCols} = {selRows * selCols}
       </div>
     </div>
   );
 };
 
 // =========================================================================
-// 7. FRACTION BAR
+// 8. FRACTION BAR (1-Tap Segment Auto-Complete!)
 // =========================================================================
 export const FractionBarView: React.FC<BaseProps & { challenge: FractionBarChallenge }> = ({
   challenge,
   soundEnabled,
   locked,
-  onSubmit,
+  onSolve,
 }) => {
   const [shaded, setShaded] = useState<number>(0);
+  const [mistakes, setMistakes] = useState(0);
+  const settleRef = useRef<number | null>(null);
 
   useEffect(() => {
     setShaded(0);
+    setMistakes(0);
+    if (settleRef.current) window.clearTimeout(settleRef.current);
+    return () => {
+      if (settleRef.current) window.clearTimeout(settleRef.current);
+    };
   }, [challenge.id]);
 
   return (
@@ -562,9 +783,15 @@ export const FractionBarView: React.FC<BaseProps & { challenge: FractionBarChall
               disabled={locked}
               className={`fraction-seg ${isFilled ? 'filled' : ''}`}
               onClick={() => {
+                if (settleRef.current) window.clearTimeout(settleRef.current);
                 const next = i + 1 === shaded ? i : i + 1;
                 setShaded(next);
                 playPop(soundEnabled, i);
+                if (next === challenge.targetNumerator) {
+                  settleRef.current = window.setTimeout(() => onSolve({ mistakes }), 380);
+                } else if (next > challenge.targetNumerator) {
+                  setMistakes((m) => m + 1);
+                }
               }}
               aria-label={`Pala ${i + 1}`}
             />
@@ -572,41 +799,32 @@ export const FractionBarView: React.FC<BaseProps & { challenge: FractionBarChall
         })}
       </div>
 
-      <div className="control-row">
-        <div className="count-pill">
-          {shaded}/{challenge.denominator}
-        </div>
-        <button
-          type="button"
-          className="btn-check"
-          disabled={locked}
-          onClick={() => onSubmit(shaded === challenge.targetNumerator)}
-          aria-label="Tarkista"
-        >
-          <Check size={28} strokeWidth={3} />
-        </button>
+      <div className="count-pill">
+        {shaded}/{challenge.denominator}
       </div>
     </div>
   );
 };
 
 // =========================================================================
-// 8. BALANCE SCALE (DragonBox Algebra)
+// 9. BALANCE SCALE (DragonBox Algebra — Error-Correcting 1-Tap!)
 // =========================================================================
 export const BalanceScaleView: React.FC<BaseProps & { challenge: BalanceScaleChallenge }> = ({
   challenge,
   soundEnabled,
   locked,
-  onSubmit,
+  onSolve,
 }) => {
   const [curCoef, setCurCoef] = useState(challenge.coef);
   const [curLeftConst, setCurLeftConst] = useState(challenge.leftConst);
   const [curRightConst, setCurRightConst] = useState(challenge.rightConst);
+  const [wrongNums, setWrongNums] = useState<Set<number>>(() => new Set());
 
   useEffect(() => {
     setCurCoef(challenge.coef);
     setCurLeftConst(challenge.leftConst);
     setCurRightConst(challenge.rightConst);
+    setWrongNums(new Set());
   }, [challenge.id, challenge.coef, challenge.leftConst, challenge.rightConst]);
 
   const canPeel = curLeftConst > 0 && curRightConst > 0;
@@ -713,20 +931,27 @@ export const BalanceScaleView: React.FC<BaseProps & { challenge: BalanceScaleCha
       </div>
 
       <div className="choice-grid cols-4">
-        {challenge.choices.map((n) => (
-          <button
-            key={n}
-            type="button"
-            disabled={locked}
-            className="choice-tile big-number"
-            onClick={() => {
-              playTap(soundEnabled);
-              onSubmit(n === challenge.answer);
-            }}
-          >
-            {n}
-          </button>
-        ))}
+        {challenge.choices.map((n) => {
+          const isWrong = wrongNums.has(n);
+          return (
+            <button
+              key={n}
+              type="button"
+              disabled={locked || isWrong}
+              className={`choice-tile big-number ${isWrong ? 'is-wrong-dim' : ''}`}
+              onClick={() => {
+                if (n === challenge.answer) {
+                  onSolve({ mistakes: wrongNums.size });
+                } else {
+                  playGentleNudge(soundEnabled);
+                  setWrongNums((prev) => new Set(prev).add(n));
+                }
+              }}
+            >
+              {n}
+            </button>
+          );
+        })}
       </div>
     </div>
   );

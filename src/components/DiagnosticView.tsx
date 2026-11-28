@@ -19,10 +19,12 @@ import {
   ArrayBuilderView,
   BalanceScaleView,
   CompareView,
+  CuisenaireBarView,
   DotSubitizeView,
   FractionBarView,
   NumberLineView,
   PlaceValueView,
+  type SolveMeta,
   TenFrameView,
 } from './manipulatives/MathManipulatives';
 import {
@@ -31,6 +33,7 @@ import {
   PhonicsBlendView,
   PhonicsBuildView,
 } from './manipulatives/ReadingManipulatives';
+import { WritingCanvasView } from './manipulatives/WritingCanvasView';
 
 interface DiagnosticViewProps {
   domain: Domain;
@@ -56,13 +59,7 @@ export const DiagnosticView: React.FC<DiagnosticViewProps> = ({
       const nextCh = generateChallenge(diag.currentSkillId, 2);
       setChallenge(nextCh);
       if (profile.voiceEnabled) {
-        const t = window.setTimeout(() => {
-          speakText(nextCh.spokenPrompt ?? nextCh.prompt, true, 0.88);
-        }, 240);
-        return () => {
-          window.clearTimeout(t);
-          stopSpeaking();
-        };
+        speakText(nextCh.spokenPrompt ?? nextCh.prompt, true, 0.9);
       }
     } else {
       setChallenge(null);
@@ -70,16 +67,25 @@ export const DiagnosticView: React.FC<DiagnosticViewProps> = ({
     return () => stopSpeaking();
   }, [diag.currentSkillId]);
 
-  const handleAnswer = (correct: boolean) => {
+  const handleOutcome = (passedCleanly: boolean) => {
     stopSpeaking();
-    if (correct) playSuccess(profile.soundEnabled);
+    if (passedCleanly) playSuccess(profile.soundEnabled);
     else playTap(profile.soundEnabled);
-    const next = advanceDiagnostic(diag, correct, 7);
+    const next = advanceDiagnostic(diag, passedCleanly, 7);
     setDiag(next);
     if (next.done) {
       playMasteryFanfare(profile.soundEnabled);
-      speakText('Valmis! Tähtikarttasi on nyt säädetty sinulle sopivaksi!', profile.voiceEnabled, 0.9);
+      speakText(
+        'Valmis! Tähtikarttasi on nyt säädetty sinulle sopivaksi!',
+        profile.voiceEnabled,
+        0.9
+      );
     }
+  };
+
+  const handleSolve = (meta: SolveMeta) => {
+    // Only count as mastered in placement if solved cleanly on first try (zero guessing!)
+    handleOutcome(meta.mistakes === 0);
   };
 
   if (diag.done) {
@@ -89,7 +95,7 @@ export const DiagnosticView: React.FC<DiagnosticViewProps> = ({
           <div className="summary-star-burst">🧭</div>
           <h2>Tähtikartta valmis!</h2>
           <p className="summary-sub">
-            {diag.confirmedMastered.length} taitoa asetettu hallituksi.
+            {diag.confirmedMastered.length} taitoa vahvistettu hallituiksi.
           </p>
           <button
             type="button"
@@ -135,7 +141,7 @@ export const DiagnosticView: React.FC<DiagnosticViewProps> = ({
           <button
             type="button"
             className="btn-ghost"
-            onClick={() => handleAnswer(false)}
+            onClick={() => handleOutcome(false)}
           >
             <SkipForward size={16} /> Ohita
           </button>
@@ -146,7 +152,7 @@ export const DiagnosticView: React.FC<DiagnosticViewProps> = ({
               className="btn-speak-orb"
               onClick={() => {
                 unlockAudio();
-                speakText(challenge.spokenPrompt ?? challenge.prompt, true, 0.86);
+                speakText(challenge.spokenPrompt ?? challenge.prompt, true, 0.88);
               }}
               aria-label="Kuuntele uudelleen"
             >
@@ -161,13 +167,32 @@ export const DiagnosticView: React.FC<DiagnosticViewProps> = ({
           <h2 className="quest-prompt">{challenge.prompt}</h2>
 
           <div className="manipulative-host">
+            {challenge.kind === 'writing' && (
+              <WritingCanvasView
+                challenge={challenge}
+                soundEnabled={profile.soundEnabled}
+                voiceEnabled={profile.voiceEnabled}
+                scaffoldLevel={1}
+                locked={false}
+                onComplete={(m) => handleOutcome(m === 0)}
+              />
+            )}
+            {challenge.kind === 'cuisenaire' && (
+              <CuisenaireBarView
+                challenge={challenge}
+                soundEnabled={profile.soundEnabled}
+                scaffoldLevel={1}
+                locked={false}
+                onSolve={handleSolve}
+              />
+            )}
             {challenge.kind === 'ten-frame' && (
               <TenFrameView
                 challenge={challenge}
                 soundEnabled={profile.soundEnabled}
                 scaffoldLevel={1}
                 locked={false}
-                onSubmit={handleAnswer}
+                onSolve={handleSolve}
               />
             )}
             {challenge.kind === 'dot-subitize' && (
@@ -176,7 +201,7 @@ export const DiagnosticView: React.FC<DiagnosticViewProps> = ({
                 soundEnabled={profile.soundEnabled}
                 scaffoldLevel={1}
                 locked={false}
-                onSubmit={handleAnswer}
+                onSolve={handleSolve}
               />
             )}
             {challenge.kind === 'compare' && (
@@ -185,7 +210,7 @@ export const DiagnosticView: React.FC<DiagnosticViewProps> = ({
                 soundEnabled={profile.soundEnabled}
                 scaffoldLevel={1}
                 locked={false}
-                onSubmit={handleAnswer}
+                onSolve={handleSolve}
               />
             )}
             {challenge.kind === 'number-line' && (
@@ -194,7 +219,7 @@ export const DiagnosticView: React.FC<DiagnosticViewProps> = ({
                 soundEnabled={profile.soundEnabled}
                 scaffoldLevel={1}
                 locked={false}
-                onSubmit={handleAnswer}
+                onSolve={handleSolve}
               />
             )}
             {challenge.kind === 'place-value' && (
@@ -203,7 +228,7 @@ export const DiagnosticView: React.FC<DiagnosticViewProps> = ({
                 soundEnabled={profile.soundEnabled}
                 scaffoldLevel={1}
                 locked={false}
-                onSubmit={handleAnswer}
+                onSolve={handleSolve}
               />
             )}
             {challenge.kind === 'array-builder' && (
@@ -212,7 +237,7 @@ export const DiagnosticView: React.FC<DiagnosticViewProps> = ({
                 soundEnabled={profile.soundEnabled}
                 scaffoldLevel={1}
                 locked={false}
-                onSubmit={handleAnswer}
+                onSolve={handleSolve}
               />
             )}
             {challenge.kind === 'fraction-bar' && (
@@ -221,7 +246,7 @@ export const DiagnosticView: React.FC<DiagnosticViewProps> = ({
                 soundEnabled={profile.soundEnabled}
                 scaffoldLevel={1}
                 locked={false}
-                onSubmit={handleAnswer}
+                onSolve={handleSolve}
               />
             )}
             {challenge.kind === 'balance-scale' && (
@@ -230,7 +255,7 @@ export const DiagnosticView: React.FC<DiagnosticViewProps> = ({
                 soundEnabled={profile.soundEnabled}
                 scaffoldLevel={1}
                 locked={false}
-                onSubmit={handleAnswer}
+                onSolve={handleSolve}
               />
             )}
             {challenge.kind === 'phonics-blend' && (
@@ -239,7 +264,7 @@ export const DiagnosticView: React.FC<DiagnosticViewProps> = ({
                 soundEnabled={profile.soundEnabled}
                 voiceEnabled={profile.voiceEnabled}
                 locked={false}
-                onSubmit={handleAnswer}
+                onSolve={handleSolve}
               />
             )}
             {challenge.kind === 'phonics-build' && (
@@ -248,7 +273,7 @@ export const DiagnosticView: React.FC<DiagnosticViewProps> = ({
                 soundEnabled={profile.soundEnabled}
                 voiceEnabled={profile.voiceEnabled}
                 locked={false}
-                onSubmit={handleAnswer}
+                onSolve={handleSolve}
               />
             )}
             {challenge.kind === 'morpheme-snap' && (
@@ -257,7 +282,7 @@ export const DiagnosticView: React.FC<DiagnosticViewProps> = ({
                 soundEnabled={profile.soundEnabled}
                 voiceEnabled={profile.voiceEnabled}
                 locked={false}
-                onSubmit={handleAnswer}
+                onSolve={handleSolve}
               />
             )}
             {challenge.kind === 'choice' && (
@@ -266,7 +291,7 @@ export const DiagnosticView: React.FC<DiagnosticViewProps> = ({
                 soundEnabled={profile.soundEnabled}
                 voiceEnabled={profile.voiceEnabled}
                 locked={false}
-                onSubmit={handleAnswer}
+                onSolve={handleSolve}
               />
             )}
           </div>

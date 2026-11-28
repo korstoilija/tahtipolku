@@ -1,0 +1,436 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { ArrowLeft, Lightbulb, Sparkles, Volume2 } from 'lucide-react';
+import {
+  playMasteryFanfare,
+  playSuccess,
+  playTap,
+  PRAISE_PHRASES,
+  prefetchSpeech,
+  randomFinnishPraise,
+  speakSequence,
+  speakText,
+  stopSpeaking,
+  unlockAudio,
+} from '../audio/soundEngine';
+import { generateChallenge } from '../challenges';
+import { SKILL_MAP } from '../engine/curriculum';
+import { recordAttempt } from '../engine/fireEngine';
+import { type FlowContext, pickNextFlowItem } from '../engine/flowEngine';
+import type {
+  Challenge,
+  DomainFilter,
+  LearnerProfile,
+  Modality,
+  QuestItem,
+} from '../engine/types';
+import {
+  ArrayBuilderView,
+  BalanceScaleView,
+  CompareView,
+  CuisenaireBarView,
+  DotSubitizeView,
+  FractionBarView,
+  NumberLineView,
+  PlaceValueView,
+  type SolveMeta,
+  TenFrameView,
+} from './manipulatives/MathManipulatives';
+import {
+  ChoiceView,
+  MorphemeSnapView,
+  PhonicsBlendView,
+  PhonicsBuildView,
+} from './manipulatives/ReadingManipulatives';
+import { WritingCanvasView } from './manipulatives/WritingCanvasView';
+
+interface FlowViewProps {
+  domainFilter: DomainFilter;
+  initialFocusSkillId: string | null;
+  profile: LearnerProfile;
+  onUpdateProfile: (profile: LearnerProfile) => void;
+  onExit: () => void;
+}
+
+function collectChallengeAudio(ch: Challenge): Array<string | undefined> {
+  const list: Array<string | undefined> = [
+    ch.spokenPrompt ?? ch.prompt,
+    ch.explanation,
+    ch.hint,
+  ];
+  if (ch.kind === 'choice') {
+    list.push(ch.audioWord);
+    for (const c of ch.choices) list.push(c.speakText);
+  } else if (ch.kind === 'phonics-blend') {
+    for (const tile of ch.tiles) list.push(tile.phonemeSpeak);
+    list.push(ch.targetWord);
+    for (const c of ch.choices) list.push(c.word);
+  } else if (ch.kind === 'phonics-build') {
+    list.push(ch.speakWord);
+    for (const tile of ch.bankTiles) list.push(tile.phonemeSpeak);
+  } else if (ch.kind === 'writing') {
+    list.push(ch.speakAudio, ch.contextWord);
+  }
+  return list;
+}
+
+/**
+ * Zero-Extra-Click Continuous Adaptive Flow:
+ * - No "✓ Check" buttons, no "→ Continue" tax, no artificial 6-question stop screens!
+ * - Smoothly glides from task to task (0.85s sparkle on solve), dynamically varying
+ *   modalities (Recognize -> Freehand Write -> Slide-Blend -> Drag-Build -> Cuisenaire)
+ * - Fast-tracks skills she already knows and seamlessly unlocks & enters the next star!
+ */
+export const FlowView: React.FC<FlowViewProps> = ({
+  domainFilter,
+  initialFocusSkillId,
+  profile,
+  onUpdateProfile,
+  onExit,
+}) => {
+  const [flowCtx, setFlowCtx] = useState<FlowContext>(() => ({
+    domainFilter,
+    focusSkillId: initialFocusSkillId,
+    stepIndex: 0,
+    recentSkillIds: [],
+    recentModalities: [],
+    pendingRemediationSkillId: null,
+  }));
+
+  const [currentItem, setCurrentItem] = useState<QuestItem>(() => {
+    const first = pickNextFlowItem(profile, {
+      domainFilter,
+      focusSkillId: initialFocusSkillId,
+      stepIndex: 0,
+      recentSkillIds: [],
+      recentModalities: [],
+      pendingRemediationSkillId: null,
+    });
+    return first.item;
+  });
+
+  const [challenge, setChallenge] = useState<Challenge>(() =>
+    generateChallenge(
+      currentItem.skillId,
+      currentItem.difficulty,
+      currentItem.preferredModality
+    )
+  );
+
+  const [usedHint, setUsedHint] = useState(false);
+  const [transitioning, setTransitioning] = useState(false);
+  const [celebrationBanner, setCelebrationBanner] = useState<{
+    text: string;
+    isMastery: boolean;
+  } | null>(null);
+
+  const itemStartTimeRef = useRef<number>(Date.now());
+  const advanceTimerRef = useRef<number | null>(null);
+  const profileRef = useRef<LearnerProfile>(profile);
+  profileRef.current = profile;
+
+  const currentSkill = SKILL_MAP[currentItem.skillId];
+  const currentMasteryPct = Math.round(
+    (profile.skills[currentItem.skillId]?.mastery ?? 0) * 100
+  );
+
+  useEffect(() => {
+    itemStartTimeRef.current = Date.now();
+    setUsedHint(false);
+    setTransitioning(false);
+    setCelebrationBanner(null);
+
+    if (profileRef.current.voiceEnabled) {
+      const toSpeak = challenge.spokenPrompt ?? challenge.prompt;
+      speakText(toSpeak, true, 0.9);
+      prefetchSpeech([...collectChallengeAudio(challenge), ...PRAISE_PHRASES], true);
+    }
+
+    return () => {
+      stopSpeaking();
+      if (advanceTimerRef.current) window.clearTimeout(advanceTimerRef.current);
+    };
+  }, [challenge.id]);
+
+  const handleSolve = (meta: SolveMeta) => {
+    if (transitioning) return;
+    unlockAudio();
+    setTransitioning(true);
+
+    const responseMs = Math.max(300, Date.now() - itemStartTimeRef.current);
+    const modality: Modality =
+      challenge.modality ??
+      (challenge.kind === 'writing'
+        ? 'write'
+        : challenge.kind === 'phonics-blend'
+          ? 'blend'
+          : challenge.kind === 'phonics-build' || challenge.kind === 'cuisenaire'
+            ? 'build'
+            : 'recognize');
+
+    const result = recordAttempt(profileRef.current, currentItem.skillId, {
+      correct: true,
+      responseMs,
+      scaffoldLevel: currentItem.scaffoldLevel,
+      usedHint,
+      mistakesBeforeSolve: meta.mistakes,
+      modality,
+      confusion: meta.confusion,
+    });
+
+    onUpdateProfile(result.profile);
+
+    const praise = randomFinnishPraise();
+    if (result.newlyMastered) {
+      playMasteryFanfare(result.profile.soundEnabled);
+      speakSequence([praise, 'Opit uuden tähden!'], result.profile.voiceEnabled);
+      setCelebrationBanner({
+        text: `★ ${currentSkill?.title ?? 'Uusi tähti'}!`,
+        isMastery: true,
+      });
+    } else if (meta.mistakes === 0 && !result.wasSpamGuess) {
+      playSuccess(result.profile.soundEnabled);
+      speakText(praise, result.profile.voiceEnabled, 0.94);
+      setCelebrationBanner({ text: praise, isMastery: false });
+    } else {
+      // Solved after error-correction: gentle encouraging confirmation without fanfare inflation
+      playSuccess(result.profile.soundEnabled);
+      speakText(challenge.explanation, result.profile.voiceEnabled, 0.92);
+      setCelebrationBanner({ text: challenge.explanation, isMastery: false });
+    }
+
+    // Smoothly auto-advance straight into the next micro-task (zero "Continue ->" clicks!)
+    const delayMs = result.newlyMastered ? 1550 : 900;
+    advanceTimerRef.current = window.setTimeout(() => {
+      const nextCtxBase: FlowContext = {
+        domainFilter: flowCtx.domainFilter,
+        focusSkillId: flowCtx.focusSkillId,
+        stepIndex: flowCtx.stepIndex + 1,
+        recentSkillIds: [...flowCtx.recentSkillIds, currentItem.skillId].slice(-6),
+        recentModalities: [...flowCtx.recentModalities, modality].slice(-6),
+        pendingRemediationSkillId: result.weakestPrereqForRemediation,
+      };
+
+      const picked = pickNextFlowItem(result.profile, nextCtxBase);
+      const nextChallenge = generateChallenge(
+        picked.item.skillId,
+        picked.item.difficulty,
+        picked.item.preferredModality
+      );
+
+      setFlowCtx({
+        ...nextCtxBase,
+        focusSkillId: picked.nextFocusSkillId,
+        pendingRemediationSkillId: null,
+      });
+      setCurrentItem(picked.item);
+      setChallenge(nextChallenge);
+    }, delayMs);
+  };
+
+  return (
+    <div className="quest-container">
+      {/* Ultra-Clean Top Flow Ribbon */}
+      <header className="quest-header">
+        <button
+          type="button"
+          className="btn-ghost icon-only"
+          onClick={() => {
+            if (advanceTimerRef.current) window.clearTimeout(advanceTimerRef.current);
+            stopSpeaking();
+            onExit();
+          }}
+          aria-label="Takaisin tähtikartalle"
+        >
+          <ArrowLeft size={22} />
+        </button>
+
+        {/* Live Skill Mastery Pill (smooth progress without artificial 6-dot walls!) */}
+        <div className="flow-skill-pill">
+          <span className="flow-skill-icon">{currentSkill?.icon}</span>
+          <div className="flow-bar-wrap">
+            <div className="flow-bar-track">
+              <div
+                className="flow-bar-fill"
+                style={{ width: `${Math.max(8, currentMasteryPct)}%` }}
+              />
+            </div>
+          </div>
+          <span className="flow-star-count">★ {profile.totalStars}</span>
+        </div>
+
+        <div className="quest-voice-tools">
+          <button
+            type="button"
+            className="btn-ghost icon-only"
+            onClick={() => {
+              unlockAudio();
+              playTap(profile.soundEnabled);
+              setUsedHint(true);
+              speakText(challenge.hint, true, 0.9);
+            }}
+            aria-label="Kuuntele vihje"
+          >
+            <Lightbulb size={20} className="gold-text" />
+          </button>
+
+          <button
+            type="button"
+            className="btn-speak-orb"
+            onClick={() => {
+              unlockAudio();
+              speakText(challenge.spokenPrompt ?? challenge.prompt, true, 0.88);
+            }}
+            aria-label="Kuuntele uudelleen"
+          >
+            <Volume2 size={22} />
+          </button>
+        </div>
+      </header>
+
+      {/* Distraction-Free Stage */}
+      <main className={`quest-stage ${transitioning ? 'is-gliding' : ''}`}>
+        <h2 className="quest-prompt">{challenge.prompt}</h2>
+
+        <div className="manipulative-host">
+          {challenge.kind === 'writing' && (
+            <WritingCanvasView
+              challenge={challenge}
+              soundEnabled={profile.soundEnabled}
+              voiceEnabled={profile.voiceEnabled}
+              scaffoldLevel={currentItem.scaffoldLevel}
+              locked={transitioning}
+              onComplete={(mistakes) => handleSolve({ mistakes })}
+            />
+          )}
+          {challenge.kind === 'cuisenaire' && (
+            <CuisenaireBarView
+              challenge={challenge}
+              soundEnabled={profile.soundEnabled}
+              scaffoldLevel={currentItem.scaffoldLevel}
+              locked={transitioning}
+              onSolve={handleSolve}
+            />
+          )}
+          {challenge.kind === 'ten-frame' && (
+            <TenFrameView
+              challenge={challenge}
+              soundEnabled={profile.soundEnabled}
+              scaffoldLevel={currentItem.scaffoldLevel}
+              locked={transitioning}
+              onSolve={handleSolve}
+            />
+          )}
+          {challenge.kind === 'dot-subitize' && (
+            <DotSubitizeView
+              challenge={challenge}
+              soundEnabled={profile.soundEnabled}
+              scaffoldLevel={currentItem.scaffoldLevel}
+              locked={transitioning}
+              onSolve={handleSolve}
+            />
+          )}
+          {challenge.kind === 'compare' && (
+            <CompareView
+              challenge={challenge}
+              soundEnabled={profile.soundEnabled}
+              scaffoldLevel={currentItem.scaffoldLevel}
+              locked={transitioning}
+              onSolve={handleSolve}
+            />
+          )}
+          {challenge.kind === 'number-line' && (
+            <NumberLineView
+              challenge={challenge}
+              soundEnabled={profile.soundEnabled}
+              scaffoldLevel={currentItem.scaffoldLevel}
+              locked={transitioning}
+              onSolve={handleSolve}
+            />
+          )}
+          {challenge.kind === 'place-value' && (
+            <PlaceValueView
+              challenge={challenge}
+              soundEnabled={profile.soundEnabled}
+              scaffoldLevel={currentItem.scaffoldLevel}
+              locked={transitioning}
+              onSolve={handleSolve}
+            />
+          )}
+          {challenge.kind === 'array-builder' && (
+            <ArrayBuilderView
+              challenge={challenge}
+              soundEnabled={profile.soundEnabled}
+              scaffoldLevel={currentItem.scaffoldLevel}
+              locked={transitioning}
+              onSolve={handleSolve}
+            />
+          )}
+          {challenge.kind === 'fraction-bar' && (
+            <FractionBarView
+              challenge={challenge}
+              soundEnabled={profile.soundEnabled}
+              scaffoldLevel={currentItem.scaffoldLevel}
+              locked={transitioning}
+              onSolve={handleSolve}
+            />
+          )}
+          {challenge.kind === 'balance-scale' && (
+            <BalanceScaleView
+              challenge={challenge}
+              soundEnabled={profile.soundEnabled}
+              scaffoldLevel={currentItem.scaffoldLevel}
+              locked={transitioning}
+              onSolve={handleSolve}
+            />
+          )}
+          {challenge.kind === 'phonics-blend' && (
+            <PhonicsBlendView
+              challenge={challenge}
+              soundEnabled={profile.soundEnabled}
+              voiceEnabled={profile.voiceEnabled}
+              locked={transitioning}
+              onSolve={handleSolve}
+            />
+          )}
+          {challenge.kind === 'phonics-build' && (
+            <PhonicsBuildView
+              challenge={challenge}
+              soundEnabled={profile.soundEnabled}
+              voiceEnabled={profile.voiceEnabled}
+              locked={transitioning}
+              onSolve={handleSolve}
+            />
+          )}
+          {challenge.kind === 'morpheme-snap' && (
+            <MorphemeSnapView
+              challenge={challenge}
+              soundEnabled={profile.soundEnabled}
+              voiceEnabled={profile.voiceEnabled}
+              locked={transitioning}
+              onSolve={handleSolve}
+            />
+          )}
+          {challenge.kind === 'choice' && (
+            <ChoiceView
+              challenge={challenge}
+              soundEnabled={profile.soundEnabled}
+              voiceEnabled={profile.voiceEnabled}
+              locked={transitioning}
+              onSolve={handleSolve}
+            />
+          )}
+        </div>
+
+        {/* Brief floating sparkle celebration (auto-clears, zero click needed!) */}
+        {celebrationBanner && (
+          <div
+            className={`auto-celebration-toast ${celebrationBanner.isMastery ? 'is-mastery' : ''}`}
+          >
+            <Sparkles size={20} />
+            <span>{celebrationBanner.text}</span>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+};

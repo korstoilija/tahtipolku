@@ -69,6 +69,387 @@ button:disabled {
 .gold-text { color: var(--gold); }
 .cyan-text { color: var(--cyan); }
 .violet-text { color: var(--violet); }
+.emerald-text { color: var(--emerald); }
+
+/* ---------- Continuous Flow Ribbon & Auto-Celebration ---------- */
+.flow-skill-pill {
+  flex: 1;
+  max-width: 320px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.flow-skill-icon {
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.flow-bar-wrap {
+  flex: 1;
+}
+
+.flow-bar-track {
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.flow-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #5ce1e6, #34d399);
+  transition: width 0.35s ease;
+}
+
+.flow-star-count {
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: var(--gold);
+}
+
+.quest-stage.is-gliding {
+  transition: opacity 0.28s ease;
+}
+
+.auto-celebration-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(28px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 24px;
+  border-radius: 999px;
+  background: rgba(16, 62, 52, 0.94);
+  border: 2px solid var(--emerald);
+  color: #ecfdf5;
+  font-weight: 900;
+  font-size: 1.15rem;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+  z-index: 40;
+  animation: popInToast 0.22s ease;
+}
+
+.auto-celebration-toast.is-mastery {
+  background: linear-gradient(135deg, #ffd166, #ff9f43);
+  border-color: #fffbeb;
+  color: #161028;
+  font-size: 1.25rem;
+}
+
+@keyframes popInToast {
+  from { opacity: 0; transform: translate(-50%, 14px) scale(0.92); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+
+.mix-btn {
+  color: var(--gold);
+  padding: 10px 14px;
+}
+
+/* Error-correcting anti-guessing feedback */
+.is-wrong-dim {
+  opacity: 0.24 !important;
+  transform: scale(0.95);
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+.is-win-pop {
+  border-color: var(--emerald) !important;
+  background: rgba(52, 211, 153, 0.28) !important;
+  box-shadow: 0 0 26px rgba(52, 211, 153, 0.55);
+  transform: scale(1.04);
+}
+
+.is-shake {
+  animation: gentleShake 0.36s ease;
+}
+
+@keyframes gentleShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-7px); }
+  75% { transform: translateX(7px); }
+}
+
+/* ---------- Freehand Stardust Writing Canvas (Karin James fMRI!) ---------- */
+.writing-header-row {
+  display: flex;
+  justify-content: center;
+}
+
+.writing-context-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 18px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1.5px solid var(--border);
+}
+
+.writing-ctx-emoji {
+  font-size: 2rem;
+  line-height: 1;
+}
+
+.writing-model-glyph {
+  font-size: 1.8rem;
+  font-weight: 900;
+  color: var(--gold);
+}
+
+.writing-slate {
+  position: relative;
+  width: min(300px, 82vw);
+  height: min(300px, 82vw);
+  border-radius: 32px;
+  background: radial-gradient(circle at 50% 40%, #182652 0%, #0d1530 100%);
+  border: 2.5px solid rgba(160, 188, 255, 0.28);
+  box-shadow: inset 0 0 36px rgba(0, 0, 0, 0.45);
+  touch-action: none;
+  overflow: hidden;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.writing-slate.is-passed {
+  border-color: var(--emerald);
+  box-shadow: 0 0 36px rgba(52, 211, 153, 0.5);
+}
+
+.writing-slate.is-messy {
+  border-color: var(--violet);
+  animation: gentleShake 0.36s ease;
+}
+
+.writing-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+}
+
+.writing-baseline {
+  stroke: rgba(160, 188, 255, 0.16);
+  stroke-width: 2;
+  stroke-dasharray: 6 6;
+}
+
+.writing-guide {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.writing-guide.strong {
+  stroke: rgba(92, 225, 230, 0.3);
+  stroke-width: 18;
+}
+
+.writing-guide.faint {
+  stroke: rgba(160, 188, 255, 0.14);
+  stroke-width: 12;
+  stroke-dasharray: 8 10;
+}
+
+.writing-start-dot {
+  fill: var(--gold);
+  animation: gentleBreathe 1.8s ease-in-out infinite;
+}
+
+.writing-ink {
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 15;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 8px rgba(255, 209, 102, 0.75));
+}
+
+.writing-clear-btn {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: rgba(11, 16, 34, 0.75);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ---------- Finger-Slide Syllable Blender (Liukuminen!) ---------- */
+.slide-blend-track {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  width: min(520px, 100%);
+  padding: 16px 22px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 2px solid rgba(160, 188, 255, 0.25);
+  touch-action: none;
+}
+
+.slide-blend-track.is-fused {
+  border-color: var(--gold);
+  background: rgba(255, 209, 102, 0.14);
+  gap: 4px;
+  transition: gap 0.28s ease, border-color 0.25s ease;
+}
+
+.slide-track-rail {
+  position: absolute;
+  left: 44px;
+  right: 78px;
+  top: 50%;
+  height: 4px;
+  background: rgba(160, 188, 255, 0.22);
+  border-radius: 999px;
+  pointer-events: none;
+}
+
+.slide-orb {
+  position: relative;
+  z-index: 2;
+  min-width: 78px;
+  height: 78px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: #1a2854;
+  border: 2.5px solid rgba(160, 188, 255, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2rem;
+  font-weight: 900;
+  color: #ffffff;
+  transition: transform 0.16s ease, background 0.18s ease, border-color 0.18s ease;
+}
+
+.slide-orb.is-lit {
+  background: linear-gradient(135deg, #ffd166, #ff9f43);
+  border-color: #ffffff;
+  color: #161028;
+  transform: scale(1.08);
+  box-shadow: 0 0 24px rgba(255, 209, 102, 0.65);
+}
+
+.slide-replay-btn {
+  position: relative;
+  z-index: 3;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--cyan-soft);
+  color: var(--cyan);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* ---------- Proportional Cuisenaire Bars ---------- */
+.cuis-track-group {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cuis-target-bar {
+  position: relative;
+  width: 100%;
+  height: 54px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 2px solid rgba(255, 209, 102, 0.45);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cuis-target-num {
+  position: relative;
+  z-index: 2;
+  font-size: 1.5rem;
+  font-weight: 900;
+  color: var(--gold);
+  background: rgba(11, 16, 34, 0.72);
+  padding: 2px 12px;
+  border-radius: 999px;
+}
+
+.cuis-notches {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  pointer-events: none;
+}
+
+.cuis-notch {
+  border-right: 1px dashed rgba(255, 255, 255, 0.14);
+}
+
+.cuis-rail {
+  width: 100%;
+  height: 62px;
+  border-radius: 18px;
+  background: rgba(9, 14, 32, 0.75);
+  border: 2px dashed rgba(160, 188, 255, 0.3);
+  display: flex;
+  align-items: stretch;
+  padding: 4px;
+  gap: 3px;
+}
+
+.cuis-rod {
+  border-radius: 12px;
+  color: #10162b;
+  font-size: 1.45rem;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.2);
+}
+
+.cuis-tray {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.cuis-tray-rod {
+  height: 56px;
+  border-radius: 16px;
+  color: #10162b;
+  font-size: 1.45rem;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35), inset 0 -3px 0 rgba(0, 0, 0, 0.2);
+}
+
+.phonics-slot.is-active-slot {
+  border-color: var(--cyan);
+  background: rgba(92, 225, 230, 0.12);
+  box-shadow: 0 0 18px rgba(92, 225, 230, 0.35);
+}
 
 .btn-primary {
   display: inline-flex;

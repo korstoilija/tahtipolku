@@ -1,4 +1,4 @@
-import type { Challenge } from '../engine/types';
+import type { Challenge, Modality } from '../engine/types';
 
 function randInt(min: number, max: number): number {
   return Math.floor(Math.random() * (max - min + 1)) + min;
@@ -91,11 +91,30 @@ function uid(skillId: string): string {
   return `${skillId}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-export function generateMathChallenge(skillId: string, difficulty: 1 | 2 | 3): Challenge {
+export function generateMathChallenge(
+  skillId: string,
+  difficulty: 1 | 2 | 3,
+  preferredModality?: Modality
+): Challenge {
   switch (skillId) {
     case 'm-subitize': {
       const maxN = difficulty === 1 ? 4 : difficulty === 2 ? 5 : 6;
       const answer = randInt(1, maxN);
+      if (preferredModality === 'write') {
+        return {
+          id: uid(skillId),
+          skillId,
+          modality: 'write',
+          kind: 'writing',
+          targetGlyph: String(answer),
+          contextEmoji: '★'.repeat(answer),
+          speakAudio: `Piirrä numero ${answer}!`,
+          prompt: `Piirrä ${answer}`,
+          spokenPrompt: `Piirrä numero ${answer}!`,
+          hint: `Piirrä numero ${answer}!`,
+          explanation: `Vastaus on ${answer}!`,
+        };
+      }
       const baseDots = CANONICAL_DOTS[answer];
       const jitter = difficulty === 3 ? 6 : 2;
       const dots = baseDots.map((d) => ({
@@ -105,13 +124,14 @@ export function generateMathChallenge(skillId: string, difficulty: 1 | 2 | 3): C
       return {
         id: uid(skillId),
         skillId,
+        modality: 'recognize',
         kind: 'dot-subitize',
         prompt: 'Montako tähteä näet?',
         spokenPrompt: 'Montako tähteä näet?',
         dots,
         flashMs: difficulty === 3 ? 1600 : 0,
         answer,
-        choices: uniqueNumberChoices(answer, 4, 1, 7),
+        choices: uniqueNumberChoices(answer, difficulty === 1 ? 3 : 4, 1, 7),
         hint:
           answer === 1
             ? 'Katso tarkasti, siellä loistaa yksi tähti!'
@@ -122,18 +142,33 @@ export function generateMathChallenge(skillId: string, difficulty: 1 | 2 | 3): C
     }
 
     case 'm-count-10': {
-      const target = difficulty === 1 ? randInt(2, 6) : randInt(4, 10);
+      const target = difficulty === 1 ? randInt(2, 6) : randInt(4, 9);
+      if (preferredModality === 'write') {
+        return {
+          id: uid(skillId),
+          skillId,
+          modality: 'write',
+          kind: 'writing',
+          targetGlyph: String(target),
+          speakAudio: `Piirrä numero ${target}!`,
+          prompt: `Piirrä numero ${target}`,
+          spokenPrompt: `Piirrä numero ${target}!`,
+          hint: `Piirrä numero ${target}!`,
+          explanation: `Vastaus on ${target}!`,
+        };
+      }
       return {
         id: uid(skillId),
         skillId,
+        modality: 'manipulate',
         kind: 'ten-frame',
         frameSize: 10,
         initialCount: 0,
         targetTotal: target,
         mode: 'build-total',
         prompt: `Laita ${target} tähteä`,
-        spokenPrompt: `Laita ruudukkoon ${target} tähteä, ja paina sitten vihreää nappia.`,
-        hint: `Paina ${target} ruutua, ja paina sitten vihreää nappia.`,
+        spokenPrompt: `Laita ruudukkoon ${target} tähteä.`,
+        hint: `Paina ${target} ruutua.`,
         explanation: `${target} tähteä!`,
       };
     }
@@ -174,9 +209,26 @@ export function generateMathChallenge(skillId: string, difficulty: 1 | 2 | 3): C
     case 'm-make-5': {
       const start = randInt(1, 4);
       const need = 5 - start;
+      if (preferredModality === 'build') {
+        return {
+          id: uid(skillId),
+          skillId,
+          modality: 'build',
+          kind: 'cuisenaire',
+          targetLength: 5,
+          givenLength: start,
+          trayRods: shuffle([1, 2, 3, 4]),
+          equationLabel: `${start} + ? = 5`,
+          prompt: 'Täytä palkki viiteen!',
+          spokenPrompt: 'Valitse sopiva palikka, jotta palkki täyttyy!',
+          hint: 'Valitse palikka, joka täyttää tyhjän kohdan!',
+          explanation: `${start} plus ${need} on 5!`,
+        };
+      }
       return {
         id: uid(skillId),
         skillId,
+        modality: 'manipulate',
         kind: 'ten-frame',
         frameSize: 5,
         initialCount: start,
@@ -193,9 +245,27 @@ export function generateMathChallenge(skillId: string, difficulty: 1 | 2 | 3): C
     case 'm-make-10': {
       const start = difficulty === 1 ? randInt(5, 9) : randInt(1, 9);
       const need = 10 - start;
+      if (preferredModality === 'build') {
+        const tray = uniqueNumberChoices(need, 4, 1, 9).sort((a, b) => a - b);
+        return {
+          id: uid(skillId),
+          skillId,
+          modality: 'build',
+          kind: 'cuisenaire',
+          targetLength: 10,
+          givenLength: start,
+          trayRods: tray,
+          equationLabel: `${start} + ? = 10`,
+          prompt: 'Täytä palkki kymmeneen!',
+          spokenPrompt: 'Valitse sopiva palikka, jotta palkki täyttyy!',
+          hint: 'Valitse palikka, joka täyttää tyhjän kohdan!',
+          explanation: `${start} ja ${need} ovat kymppipari!`,
+        };
+      }
       return {
         id: uid(skillId),
         skillId,
+        modality: 'manipulate',
         kind: 'ten-frame',
         frameSize: 10,
         initialCount: start,
@@ -376,10 +446,30 @@ export function generateMathChallenge(skillId: string, difficulty: 1 | 2 | 3): C
       const rows = randInt(2, difficulty === 1 ? 3 : 5);
       const cols = randInt(2, difficulty === 1 ? 4 : 5);
       const total = rows * cols;
+      // Proportional Cuisenaire equal-groups rod building for multiplication intuition!
+      if (preferredModality === 'build' && total <= 16) {
+        const tray = uniqueNumberChoices(cols, 3, 2, 6).sort((a, b) => a - b);
+        return {
+          id: uid(skillId),
+          skillId,
+          modality: 'build',
+          kind: 'cuisenaire',
+          targetLength: total,
+          givenLength: 0,
+          trayRods: tray,
+          repeatEqualRod: { rodLength: cols, count: rows },
+          equationLabel: `${rows} × ${cols} = ${total}`,
+          prompt: `Rakenna ${rows} × ${cols}`,
+          spokenPrompt: 'Rakenna palkki samanlaisista paloista!',
+          hint: 'Valitse samanpituisia palikoita peräkkäin!',
+          explanation: `Vastaus on ${total}!`,
+        };
+      }
       if (difficulty <= 2) {
         return {
           id: uid(skillId),
           skillId,
+          modality: 'manipulate',
           kind: 'array-builder',
           mode: 'build-array',
           rows,
@@ -393,6 +483,7 @@ export function generateMathChallenge(skillId: string, difficulty: 1 | 2 | 3): C
       return {
         id: uid(skillId),
         skillId,
+        modality: 'recognize',
         kind: 'array-builder',
         mode: 'count-array',
         rows,

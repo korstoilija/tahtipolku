@@ -1,23 +1,23 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Settings, Volume2, VolumeX } from 'lucide-react';
+import { Settings, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import { playTap, speakText, unlockAudio } from './audio/soundEngine';
 import { DiagnosticView } from './components/DiagnosticView';
-import { QuestView } from './components/QuestView';
+import { FlowView } from './components/FlowView';
 import { ScienceLabModal } from './components/ScienceLabModal';
 import { SkillTreeCanvas } from './components/SkillTreeCanvas';
 import { getEffectiveNow } from './engine/fireEngine';
-import { composeQuestSession, pickNextBestSkill } from './engine/scheduler';
+import { pickNextBestSkill } from './engine/scheduler';
 import { loadAppState, saveAppState } from './engine/storage';
-import type { Domain, LearnerProfile, QuestSession } from './engine/types';
+import type { Domain, DomainFilter, LearnerProfile } from './engine/types';
 
 type Screen =
   | { kind: 'tree' }
-  | { kind: 'quest'; session: QuestSession }
+  | { kind: 'flow'; domainFilter: DomainFilter; focusSkillId: string | null }
   | { kind: 'diagnostic'; domain: Domain };
 
 export const App: React.FC = () => {
   const [appState, setAppState] = useState(() => loadAppState());
-  const [domain, setDomain] = useState<Domain>('math');
+  const [domain, setDomain] = useState<Domain>('reading');
   const [selectedSkillId, setSelectedSkillId] = useState<string | null>(null);
   const [screen, setScreen] = useState<Screen>({ kind: 'tree' });
   const [showLab, setShowLab] = useState(false);
@@ -42,22 +42,21 @@ export const App: React.FC = () => {
     [activeProfile, domain, nowMs]
   );
 
-  const startQuest = (skillId?: string) => {
+  const startFlow = (focusSkillId: string | null, filter: DomainFilter = domain) => {
     unlockAudio();
     playTap(activeProfile.soundEnabled);
-    const session = composeQuestSession(activeProfile, skillId, domain, nowMs);
-    setScreen({ kind: 'quest', session });
+    setScreen({ kind: 'flow', domainFilter: filter, focusSkillId });
   };
 
-  if (screen.kind === 'quest') {
+  if (screen.kind === 'flow') {
     return (
       <div className="app-root">
-        <QuestView
-          session={screen.session}
+        <FlowView
+          domainFilter={screen.domainFilter}
+          initialFocusSkillId={screen.focusSkillId}
           profile={activeProfile}
           onUpdateProfile={updateActiveProfile}
           onExit={() => setScreen({ kind: 'tree' })}
-          onStartNextQuest={() => startQuest(undefined)}
         />
       </div>
     );
@@ -98,7 +97,7 @@ export const App: React.FC = () => {
           <span className="star-bank">★ {activeProfile.totalStars}</span>
         </button>
 
-        {/* Clean icon-first domain switcher */}
+        {/* Clean switcher: 123 | ABC | ✨ Mixed Flow */}
         <nav className="domain-switch" aria-label="Aihe">
           <button
             type="button"
@@ -125,6 +124,14 @@ export const App: React.FC = () => {
             }}
           >
             ABC
+          </button>
+          <button
+            type="button"
+            className="domain-btn mix-btn"
+            title="Sekoita 123 + ABC"
+            onClick={() => startFlow(null, 'all')}
+          >
+            <Sparkles size={17} />
           </button>
         </nav>
 
@@ -166,7 +173,7 @@ export const App: React.FC = () => {
         recommendedSkillId={recommendedSkillId}
         selectedSkillId={selectedSkillId}
         onSelectSkill={(id) => setSelectedSkillId(id === selectedSkillId ? null : id)}
-        onStartSkill={(id) => startQuest(id)}
+        onStartSkill={(id) => startFlow(id, domain)}
         onStartDiagnostic={() => setScreen({ kind: 'diagnostic', domain })}
       />
 

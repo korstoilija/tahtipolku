@@ -1,13 +1,26 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import {
+  evaluateGlyphDrawing,
+  GLYPH_TEMPLATES,
+} from '../components/manipulatives/glyphTemplates';
 import { SKILLS } from '../engine/curriculum';
+import type { Modality } from '../engine/types';
 import { generateChallenge } from './index';
 
 const MANIFEST_PATH = path.resolve(process.cwd(), 'public/audio/manifest.json');
+const MODALITIES: Array<Modality | undefined> = [
+  undefined,
+  'recognize',
+  'write',
+  'blend',
+  'build',
+  'manipulate',
+];
 
-describe('100% Finnish Offline Audio Coverage & Grammar Audit', () => {
-  it('covers 100% of spoken phrases across all 44 skills with zero grammar errors', () => {
+describe('100% Finnish Offline Audio Coverage, Grammar & Writing Audit', () => {
+  it('covers 100% of spoken phrases across all 44 skills and all v2 modalities with zero grammar errors', () => {
     const manifest: Record<string, string> = JSON.parse(
       fs.readFileSync(MANIFEST_PATH, 'utf8')
     );
@@ -17,16 +30,15 @@ describe('100% Finnish Offline Audio Coverage & Grammar Audit', () => {
     const badGrammarRegex =
       /\b1 tähteä\b|\b1 askelta\b|\b1 palaa\b|\b1 kymppiä\b|\b1 ykköstä\b|:llä\b|:stä\b|\bx:n\b/i;
 
-    // Check every skill title is baked
     for (const skill of SKILLS) {
       if (!manifest[skill.title]) missing.add(skill.title);
     }
 
-    // Generate 35 challenges per skill (1,540 challenges total!) across difficulties 1-3
     for (const skill of SKILLS) {
-      for (let i = 0; i < 35; i++) {
+      for (let i = 0; i < 36; i++) {
         const diff = ((i % 3) + 1) as 1 | 2 | 3;
-        const ch = generateChallenge(skill.id, diff);
+        const mod = MODALITIES[i % MODALITIES.length];
+        const ch = generateChallenge(skill.id, diff, mod);
 
         const spokenFields: Array<string | undefined> = [
           ch.spokenPrompt,
@@ -44,6 +56,8 @@ describe('100% Finnish Offline Audio Coverage & Grammar Audit', () => {
         } else if (ch.kind === 'phonics-build') {
           spokenFields.push(ch.speakWord);
           for (const t of ch.bankTiles) spokenFields.push(t.phonemeSpeak);
+        } else if (ch.kind === 'writing') {
+          spokenFields.push(ch.speakAudio, ch.contextWord);
         } else if (ch.kind === 'morpheme-snap') {
           spokenFields.push(ch.resultingWord);
         }
@@ -59,28 +73,44 @@ describe('100% Finnish Offline Audio Coverage & Grammar Audit', () => {
           }
         }
 
-        // Task solvability sanity checks
-        if (ch.kind === 'ten-frame') {
-          expect(ch.targetTotal).toBeGreaterThan(ch.initialCount);
-          expect(ch.targetTotal).toBeLessThanOrEqual(ch.frameSize);
+        if (ch.kind === 'cuisenaire') {
+          expect(ch.targetLength).toBeGreaterThan(ch.givenLength);
+          expect(ch.trayRods.length).toBeGreaterThanOrEqual(3);
         }
-        if (ch.kind === 'number-line') {
-          expect(ch.answer).toBe(ch.start + ch.jump);
-          expect(ch.answer).toBeGreaterThanOrEqual(ch.min);
-          expect(ch.answer).toBeLessThanOrEqual(ch.max);
-        }
-        if (ch.kind === 'fraction-bar') {
-          expect(ch.targetNumerator).toBeGreaterThanOrEqual(1);
-          expect(ch.targetNumerator).toBeLessThan(ch.denominator);
-        }
-        if (ch.kind === 'balance-scale') {
-          expect(ch.coef * ch.answer + ch.leftConst).toBe(ch.rightConst);
-          expect(ch.choices).toContain(ch.answer);
+        if (ch.kind === 'writing') {
+          expect(GLYPH_TEMPLATES[ch.targetGlyph.toUpperCase()]).toBeDefined();
         }
       }
     }
 
     expect(grammarErrors, `Grammar issues:\n${grammarErrors.join('\n')}`).toEqual([]);
-    expect(Array.from(missing), `Missing from public/audio/manifest.json:\n${Array.from(missing).join('\n')}`).toEqual([]);
+    expect(
+      Array.from(missing),
+      `Missing from public/audio/manifest.json:\n${Array.from(missing).join('\n')}`
+    ).toEqual([]);
+  });
+
+  it('freehand stroke recognizer passes authentic drawn letters/digits and rejects dots & random scribbles', () => {
+    // Authentic slightly wobbly 'A' drawn freehand -> MUST PASS
+    const wobblyA = GLYPH_TEMPLATES.A.map((st) =>
+      st.map((p) => ({ x: p.x * 0.8 + 12, y: p.y * 0.8 + 8 }))
+    );
+    expect(evaluateGlyphDrawing('A', wobblyA, true).passed).toBe(true);
+
+    // Authentic '5' -> MUST PASS
+    expect(evaluateGlyphDrawing('5', GLYPH_TEMPLATES['5'], false).passed).toBe(true);
+
+    // Single dot / tiny tap -> MUST REJECT (no reward hacking!)
+    const tinyDot = [[{ x: 50, y: 50 }, { x: 52, y: 51 }]];
+    expect(evaluateGlyphDrawing('A', tinyDot, true).passed).toBe(false);
+
+    // Wild zig-zag scribble covering the whole slate -> MUST REJECT!
+    const scribble = [
+      Array.from({ length: 40 }, (_, i) => ({
+        x: i % 2 === 0 ? 10 : 90,
+        y: 10 + i * 2,
+      })),
+    ];
+    expect(evaluateGlyphDrawing('A', scribble, false).passed).toBe(false);
   });
 });
