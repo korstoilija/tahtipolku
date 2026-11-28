@@ -196,7 +196,7 @@ export function generateMathChallenge(
         hint:
           left === right
             ? 'Molemmilla puolilla on yhtä paljon!'
-            : 'Krokotiilin suu aukeaa aina isompaan päin!',
+            : 'Paina suurempaa puolta!',
         explanation:
           left === right
             ? 'Ne ovat yhtä suuret!'

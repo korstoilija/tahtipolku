@@ -112,6 +112,7 @@ const PHRASES = [
   'Kummalla puolella on enemmän tähtiä, vai onko yhtä paljon?',
   'Kumpi luku on suurempi, vai ovatko ne yhtä suuret?',
   'Molemmilla puolilla on yhtä paljon!',
+  'Paina suurempaa puolta!',
   'Krokotiilin suu aukeaa aina isompaan päin!',
   'Ne ovat yhtä suuret!',
   'Vasen puoli on suurempi!',

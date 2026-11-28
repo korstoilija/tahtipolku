@@ -345,7 +345,7 @@ export const DotSubitizeView: React.FC<BaseProps & { challenge: DotSubitizeChall
 };
 
 // =========================================================================
-// 4. COMPARE (<, =, > — Error-Correcting 1-Tap)
+// 4. COMPARE (Direct-Tap Bigger Side or Equal — Zero Backwards Arrow Trap!)
 // =========================================================================
 export const CompareView: React.FC<BaseProps & { challenge: CompareQuantityChallenge }> = ({
   challenge,
@@ -361,55 +361,88 @@ export const CompareView: React.FC<BaseProps & { challenge: CompareQuantityChall
     setCorrectHit(false);
   }, [challenge.id]);
 
-  const renderSide = (count: number, visual: 'dots' | 'number' | 'fraction') => (
-    <div className="compare-box">
-      {visual === 'dots' ? (
-        <div className="compare-dots">
-          {Array.from({ length: count }, (_, i) => (
-            <span key={i} className="compare-star">
-              ★
-            </span>
-          ))}
-        </div>
-      ) : (
-        <div className="compare-big-num">{count}</div>
-      )}
-    </div>
-  );
+  const handlePick = (sym: '<' | '=' | '>') => {
+    if (locked || correctHit || wrongSet.has(sym)) return;
+    if (sym === challenge.answer) {
+      setCorrectHit(true);
+      onSolve({ mistakes: wrongSet.size });
+    } else {
+      playGentleNudge(soundEnabled);
+      setWrongSet((prev) => new Set(prev).add(sym));
+    }
+  };
+
+  const renderSideButton = (
+    side: 'left' | 'right',
+    count: number,
+    visual: 'dots' | 'number' | 'fraction'
+  ) => {
+    // Left side bigger => '>'; Right side bigger => '<'
+    const sym: '>' | '<' = side === 'left' ? '>' : '<';
+    const isWrong = wrongSet.has(sym);
+    const isWin =
+      correctHit && (challenge.answer === sym || challenge.answer === '=');
+
+    return (
+      <button
+        type="button"
+        disabled={locked || isWrong}
+        aria-label={side === 'left' ? 'Vasen puoli on suurempi' : 'Oikea puoli on suurempi'}
+        onClick={() => handlePick(sym)}
+        className={`compare-box is-tappable ${isWrong ? 'is-wrong-dim' : ''} ${
+          isWin ? 'is-win-pop' : ''
+        }`}
+      >
+        {visual === 'dots' ? (
+          <div className="compare-dots">
+            {Array.from({ length: count }, (_, i) => (
+              <span key={i} className="compare-star">
+                ★
+              </span>
+            ))}
+          </div>
+        ) : (
+          <div className="compare-big-num">{count}</div>
+        )}
+      </button>
+    );
+  };
+
+  const equalWrong = wrongSet.has('=');
+  const equalWin = correctHit && challenge.answer === '=';
 
   return (
     <div className="manipulative-stack">
       <div className="compare-stage">
-        {renderSide(challenge.leftCount, challenge.leftVisual)}
-        <div className="compare-slot">{correctHit ? challenge.answer : '?'}</div>
-        {renderSide(challenge.rightCount, challenge.rightVisual)}
+        {renderSideButton('left', challenge.leftCount, challenge.leftVisual)}
+
+        <div className={`compare-slot ${correctHit ? 'is-solved' : ''}`}>
+          {correctHit ? (
+            <span className="compare-solved-sym" aria-hidden="true">
+              {challenge.answer}
+            </span>
+          ) : (
+            <span className="compare-vs-dot" aria-hidden="true">
+              ?
+            </span>
+          )}
+        </div>
+
+        {renderSideButton('right', challenge.rightCount, challenge.rightVisual)}
       </div>
 
-      <div className="choice-grid cols-3">
-        {(['<', '=', '>'] as const).map((sym) => {
-          const isWrong = wrongSet.has(sym);
-          const isWin = correctHit && sym === challenge.answer;
-          return (
-            <button
-              key={sym}
-              type="button"
-              disabled={locked || isWrong}
-              className={`choice-tile big-number ${isWrong ? 'is-wrong-dim' : ''} ${isWin ? 'is-win-pop' : ''}`}
-              onClick={() => {
-                if (sym === challenge.answer) {
-                  setCorrectHit(true);
-                  onSolve({ mistakes: wrongSet.size });
-                } else {
-                  playGentleNudge(soundEnabled);
-                  setWrongSet((prev) => new Set(prev).add(sym));
-                }
-              }}
-            >
-              {sym}
-            </button>
-          );
-        })}
-      </div>
+      <button
+        type="button"
+        disabled={locked || equalWrong}
+        aria-label="Yhtä paljon"
+        onClick={() => handlePick('=')}
+        className={`compare-equal-btn ${equalWrong ? 'is-wrong-dim' : ''} ${
+          equalWin ? 'is-win-pop' : ''
+        }`}
+      >
+        <span className="compare-equal-sym">=</span>
+        <span className="compare-equal-label">Yhtä paljon</span>
+      </button>
     </div>
   );
 };
