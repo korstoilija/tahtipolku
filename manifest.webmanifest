@@ -1,0 +1,25 @@
+{
+  "name": "Tähtipolku",
+  "short_name": "Tähtipolku",
+  "description": "Rauhallinen ja oppimistieteeseen perustuva oppimispeli lapsille.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b1022",
+  "theme_color": "#0b1022",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "./apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
