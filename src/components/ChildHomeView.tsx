@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Settings, Sparkles, Volume2, VolumeX } from 'lucide-react';
+import { Map as MapIcon, Settings, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import {
   playPop,
   playTap,
@@ -11,7 +11,7 @@ import {
 import { getSkillsByDomain, SKILL_MAP } from '../engine/curriculum';
 import { getEffectiveNow, getSkillStatus } from '../engine/fireEngine';
 import { type ChildFrontierStone, getChildFrontierStones } from '../engine/scheduler';
-import type { Domain, DomainFilter, LearnerProfile, SkillNode } from '../engine/types';
+import type { Domain, DomainFilter, LearnerProfile, SkillNode, SkillStatus } from '../engine/types';
 
 export interface ChildHomeViewProps {
   domain: Domain;
@@ -46,22 +46,41 @@ const AMBIENT_STARS = [
 ];
 
 const HOLD_OPEN_MS = 1200;
+const MINIMAP_STORAGE_KEY = 'tahtipolku-show-minimap';
 
-function computeDomePositions(skills: SkillNode[]): Record<string, { x: number; y: number }> {
+const MAP_W = 640;
+const MAP_H = 210;
+
+function computeMinimapPositions(skills: SkillNode[]): Record<string, { x: number; y: number }> {
   const map: Record<string, { x: number; y: number }> = {};
-  const count = skills.length;
-  if (count === 0) return map;
+  if (skills.length === 0) return map;
 
-  skills.forEach((skill, idx) => {
-    const t = count === 1 ? 0.5 : idx / (count - 1);
-    const x = 64 + t * (SKY_W - 128);
-    // Gentle dome arch: center stars rise higher, side stars curve softly down
-    const archY = 126 - Math.sin(t * Math.PI) * 68;
-    // Slight deterministic vertical wave by tier & index so stars form a natural constellation
-    const wave = ((idx % 3) - 1) * 16 + ((skill.tier % 2) - 0.5) * 10;
-    const y = Math.max(30, Math.min(SKY_H - 30, archY + wave));
-    map[skill.id] = { x, y };
-  });
+  // Group by tier (1..6 left-to-right) and evenly distribute vertically within each tier
+  const byTier: Record<number, SkillNode[]> = {};
+  let maxTier = 1;
+  for (const s of skills) {
+    if (!byTier[s.tier]) byTier[s.tier] = [];
+    byTier[s.tier].push(s);
+    if (s.tier > maxTier) maxTier = s.tier;
+  }
+
+  const padX = 48;
+  const padY = 28;
+  const tierSpan = Math.max(1, maxTier - 1);
+
+  for (const tierKey of Object.keys(byTier)) {
+    const tier = Number(tierKey);
+    const colNodes = [...byTier[tier]].sort((a, b) => a.col - b.col);
+    const x = padX + ((tier - 1) / tierSpan) * (MAP_W - padX * 2);
+    const count = colNodes.length;
+    colNodes.forEach((node, idx) => {
+      const y =
+        count === 1
+          ? MAP_H / 2
+          : padY + (idx / (count - 1)) * (MAP_H - padY * 2);
+      map[node.id] = { x, y };
+    });
+  }
 
   return map;
 }
@@ -76,69 +95,80 @@ export const ChildHomeView: React.FC<ChildHomeViewProps> = ({
   onOpenParentGate,
 }) => {
   const [showCompanionPicker, setShowCompanionPicker] = useState(false);
+  const [showMinimap, setShowMinimap] = useState<boolean>(() => {
+    try {
+      const saved = window.localStorage.getItem(MINIMAP_STORAGE_KEY);
+      return saved === null ? true : saved === '1';
+    } catch {
+      return true;
+    }
+  });
   const [cornerHoldProgress, setCornerHoldProgress] = useState(0);
   const holdRafRef = useRef<number | null>(null);
   const holdStartRef = useRef<number | null>(null);
   const triggeredByHoldRef = useRef(false);
 
+  const toggleMinimap = () => {
+    unlockAudio();
+    playTap(profile.soundEnabled);
+    setShowMinimap((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(MINIMAP_STORAGE_KEY, next ? '1' : '0');
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  };
+
   const nowMs = getEffectiveNow(profile);
   const domainSkills = useMemo(() => getSkillsByDomain(domain), [domain]);
+
+  const statusBySkill = useMemo(() => {
+    const map: Record<string, SkillStatus> = {};
+    for (const s of domainSkills) {
+      map[s.id] = getSkillStatus(s.id, profile, nowMs);
+    }
+    return map;
+  }, [domainSkills, profile, nowMs]);
+
+  const minimapCoords = useMemo(
+    () => computeMinimapPositions(domainSkills),
+    [domainSkills]
+  );
+
+  const minimapEdges = useMemo(() => {
+    const edges: Array<{ key: string; d: string; lit: boolean }> = [];
+    for (const skill of domainSkills) {
+      const to = minimapCoords[skill.id];
+      if (!to) continue;
+      for (const prereq of skill.prerequisites) {
+        const from = minimapCoords[prereq.id];
+        if (!from) continue;
+        const midX = (from.x + to.x) / 2;
+        const fromSt = statusBySkill[prereq.id];
+        const toSt = statusBySkill[skill.id];
+        const lit =
+          (fromSt === 'mastered' || fromSt === 'due') && toSt !== 'locked';
+        edges.push({
+          key: `${prereq.id}->${skill.id}`,
+          d: `M ${from.x} ${from.y} C ${midX} ${from.y}, ${midX} ${to.y}, ${to.x} ${to.y}`,
+          lit,
+        });
+      }
+    }
+    return edges;
+  }, [domainSkills, minimapCoords, statusBySkill]);
 
   const skyStars = useMemo(() => {
     return domainSkills
       .map((skill) => ({
         skill,
-        status: getSkillStatus(skill.id, profile, nowMs),
+        status: statusBySkill[skill.id],
       }))
       .filter((item) => item.status === 'mastered' || item.status === 'due');
-  }, [domainSkills, profile, nowMs]);
-
-  const skyCoords = useMemo(
-    () => computeDomePositions(skyStars.map((s) => s.skill)),
-    [skyStars]
-  );
-
-  const skyEdges = useMemo(() => {
-    const skySet = new Set(skyStars.map((s) => s.skill.id));
-    const edges: Array<{ key: string; d: string }> = [];
-    const connected = new Set<string>();
-
-    for (const { skill } of skyStars) {
-      const to = skyCoords[skill.id];
-      if (!to) continue;
-      for (const prereq of skill.prerequisites) {
-        if (!skySet.has(prereq.id)) continue;
-        const from = skyCoords[prereq.id];
-        if (!from) continue;
-        const ctrlY = Math.min(from.y, to.y) - 14;
-        const ctrlX = (from.x + to.x) / 2;
-        edges.push({
-          key: `${prereq.id}->${skill.id}`,
-          d: `M ${from.x} ${from.y} Q ${ctrlX} ${ctrlY}, ${to.x} ${to.y}`,
-        });
-        connected.add(skill.id);
-        connected.add(prereq.id);
-      }
-    }
-
-    // Gently link adjacent sky stars if they have no prereq link in the dome yet
-    for (let i = 1; i < skyStars.length; i++) {
-      const prev = skyStars[i - 1].skill;
-      const curr = skyStars[i].skill;
-      if (connected.has(prev.id) && connected.has(curr.id)) continue;
-      const from = skyCoords[prev.id];
-      const to = skyCoords[curr.id];
-      if (!from || !to) continue;
-      const ctrlY = Math.min(from.y, to.y) - 10;
-      const ctrlX = (from.x + to.x) / 2;
-      edges.push({
-        key: `seq-${prev.id}-${curr.id}`,
-        d: `M ${from.x} ${from.y} Q ${ctrlX} ${ctrlY}, ${to.x} ${to.y}`,
-      });
-    }
-
-    return edges;
-  }, [skyStars, skyCoords]);
+  }, [domainSkills, statusBySkill]);
 
   const rawStones = useMemo<ChildFrontierStone[]>(
     () => getChildFrontierStones(profile, domain, nowMs, 3),
@@ -303,6 +333,17 @@ export const ChildHomeView: React.FC<ChildHomeViewProps> = ({
         <div className="top-actions">
           <button
             type="button"
+            className={`btn-ghost icon-only map-toggle-btn ${showMinimap ? 'is-active' : ''}`}
+            aria-label={showMinimap ? 'Piilota kartta' : 'Näytä kartta'}
+            aria-pressed={showMinimap}
+            title={showMinimap ? 'Piilota polkukartta' : 'Näytä polkukartta'}
+            onClick={toggleMinimap}
+          >
+            <MapIcon size={19} />
+          </button>
+
+          <button
+            type="button"
             className="btn-ghost icon-only"
             aria-label="Ääni"
             onClick={() => {
@@ -352,68 +393,99 @@ export const ChildHomeView: React.FC<ChildHomeViewProps> = ({
       </header>
 
       {/* Main 1-screen, zero-scroll meadow */}
-      <main className="child-meadow">
-        {/* Living Starlight Sky Dome — zero locked nodes! */}
-        <section
-          className={`child-sky-dome ${skyStars.length === 0 ? 'is-empty' : ''}`}
-          aria-label="Oma tähtitaivas"
-        >
-          <svg
-            className="sky-dome-svg"
-            viewBox={`0 0 ${SKY_W} ${SKY_H}`}
-            preserveAspectRatio="none"
-            aria-hidden="true"
-          >
-            {AMBIENT_STARS.map((dot, idx) => (
-              <circle
-                key={idx}
-                cx={dot.x}
-                cy={dot.y}
-                r={dot.r}
-                className="sky-ambient-dot"
-              />
-            ))}
-            {skyEdges.map((edge) => (
-              <path key={edge.key} d={edge.d} className="sky-thread" fill="none" />
-            ))}
-          </svg>
+      <main className={`child-meadow ${showMinimap ? 'has-minimap' : 'no-minimap'}`}>
+        {/* Toggleable Live DAG Minimap (same for both ABC & 123!) */}
+        {showMinimap ? (
+          <section className="dag-minimap-card" aria-label="Tähtipolun pienoiskartta">
+            <svg
+              className="dag-minimap-svg"
+              viewBox={`0 0 ${MAP_W} ${MAP_H}`}
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            >
+              {minimapEdges.map((edge) => (
+                <path
+                  key={edge.key}
+                  d={edge.d}
+                  className={`minimap-edge ${edge.lit ? 'is-lit' : ''}`}
+                  fill="none"
+                />
+              ))}
+            </svg>
 
-          {skyStars.map(({ skill, status }) => {
-            const pos = skyCoords[skill.id];
-            if (!pos) return null;
-            const isFresh = freshSet.has(skill.id);
+            {domainSkills.map((skill) => {
+              const pos = minimapCoords[skill.id];
+              if (!pos) return null;
+              const status = statusBySkill[skill.id];
+              const isRec = rawStones[0]?.skillId === skill.id;
+              const isFresh = freshSet.has(skill.id);
+              const isLocked = status === 'locked';
 
-            return (
-              <button
-                key={skill.id}
-                type="button"
-                className={`sky-star ${status === 'due' ? 'is-due' : ''} ${
-                  isFresh ? 'is-fresh-star' : ''
-                }`}
-                style={{
-                  left: `${(pos.x / SKY_W) * 100}%`,
-                  top: `${(pos.y / SKY_H) * 100}%`,
-                }}
-                title={skill.title}
-                aria-label={skill.title}
-                onClick={() => {
-                  unlockAudio();
-                  playPop(profile.soundEnabled, 5);
-                  onStartSkill(skill.id, domain);
-                }}
-              >
-                <span className="sky-star-glow" aria-hidden="true" />
-                <span className="sky-star-icon">{skill.icon}</span>
-              </button>
-            );
-          })}
+              return (
+                <button
+                  key={skill.id}
+                  type="button"
+                  disabled={isLocked}
+                  className={`minimap-node status-${status} ${isRec ? 'is-current' : ''} ${
+                    isFresh ? 'is-fresh-star' : ''
+                  }`}
+                  style={{
+                    left: `${(pos.x / MAP_W) * 100}%`,
+                    top: `${(pos.y / MAP_H) * 100}%`,
+                  }}
+                  title={skill.title}
+                  aria-label={skill.title}
+                  onClick={() => {
+                    if (isLocked) return;
+                    unlockAudio();
+                    playPop(profile.soundEnabled, 4);
+                    onStartSkill(skill.id, domain);
+                  }}
+                >
+                  {isRec && <span className="minimap-pulse" aria-hidden="true" />}
+                  <span className="minimap-dot" aria-hidden="true">
+                    {status === 'mastered' ? '✓' : isRec ? '★' : ''}
+                  </span>
+                </button>
+              );
+            })}
 
-          {skyStars.length > 0 && (
             <div className="sky-count-pill" aria-hidden="true">
-              ✦ {skyStars.length}
+              ✦ {skyStars.length}/{domainSkills.length}
             </div>
-          )}
-        </section>
+          </section>
+        ) : (
+          /* Serene minimal progress sky pill when minimap is toggled OFF */
+          <section
+            className={`child-sky-dome is-compact ${skyStars.length === 0 ? 'is-empty' : ''}`}
+            aria-label="Oma tähtitaivas"
+          >
+            <svg
+              className="sky-dome-svg"
+              viewBox={`0 0 ${SKY_W} ${SKY_H}`}
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            >
+              {AMBIENT_STARS.map((dot, idx) => (
+                <circle
+                  key={idx}
+                  cx={dot.x}
+                  cy={dot.y}
+                  r={dot.r}
+                  className="sky-ambient-dot"
+                />
+              ))}
+            </svg>
+            <button
+              type="button"
+              className="sky-count-pill is-clickable"
+              onClick={toggleMinimap}
+              aria-label="Näytä polkukartta"
+            >
+              ✦ {skyStars.length}/{domainSkills.length}
+            </button>
+          </section>
+        )}
 
         {/* 3 Luminous Frontier Stepping Stones (1-tap straight into play!) */}
         <section
