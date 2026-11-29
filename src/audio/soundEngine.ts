@@ -29,6 +29,14 @@ export const PRAISE_PHRASES = [
   'Mahtavaa!',
   'Oikein meni!',
   'Upeaa!',
+  'Sait sen kiinni!',
+  'Tarkkaa työtä!',
+  'Juuri niin!',
+  'Keksit sen!',
+  'Vau, hienosti!',
+  'Kauniisti tehty!',
+  'Aivan oikein!',
+  'Hyvä oivallus!',
 ];
 
 export function randomFinnishPraise(): string {
@@ -169,6 +177,57 @@ export function playGentleNudge(enabled = true) {
   if (!enabled) return;
   playTone(280, 0.16, 0, 0.08, 'sine');
   playTone(245, 0.22, 0.11, 0.07, 'sine');
+}
+
+/**
+ * Organic Montessori-style warm wooden block / marimba tap.
+ */
+export function playWoodTap(enabled = true, pitchStep = 0) {
+  if (!enabled) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  const scale = [329.63, 392.0, 440.0, 523.25, 587.33, 659.25, 783.99];
+  const baseFreq = scale[Math.abs(pitchStep) % scale.length];
+  const now = ctx.currentTime;
+
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(baseFreq * 1.18, now);
+  osc.frequency.exponentialRampToValueAtTime(baseFreq, now + 0.018);
+
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.exponentialRampToValueAtTime(0.11, now + 0.006);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.085);
+
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(now);
+  osc.stop(now + 0.1);
+}
+
+/**
+ * Soft ascending harp/celesta note for syllable gliding & stepping stones.
+ */
+export function playGlideNote(enabled = true, stepIndex = 0) {
+  if (!enabled) return;
+  const scale = [392.0, 440.0, 493.88, 523.25, 587.33, 659.25, 783.99, 880.0];
+  const idx = Math.max(0, Math.min(scale.length - 1, stepIndex));
+  const freq = scale[idx];
+  playTone(freq, 0.24, 0, 0.09, 'sine');
+  playTone(freq * 2, 0.16, 0.005, 0.03, 'triangle');
+}
+
+/**
+ * Delicate stardust shimmer arpeggio for semantic word payoffs & star blooms.
+ */
+export function playSparkle(enabled = true) {
+  if (!enabled) return;
+  const shimmer = [783.99, 1046.5, 1318.51, 1567.98];
+  shimmer.forEach((freq, i) => {
+    playTone(freq, 0.26, i * 0.045, 0.055 - i * 0.006, 'sine');
+  });
 }
 
 export function stopSpeaking() {

@@ -46,6 +46,8 @@ export interface SkillProgress {
   inferredFromDiagnostic?: boolean;
   /** Validated via fast-track fluent performance */
   fastTracked?: boolean;
+  /** Timestamp (ms) when skill transitioned from unmastered to mastered */
+  masteredAt?: number;
 }
 
 export interface FireCreditEvent {
@@ -88,6 +90,9 @@ export interface LearnerProfile {
   totalStars: number;
   soundEnabled: boolean;
   voiceEnabled: boolean;
+  pinnedNextSkillId?: string | null;
+  parentGateMathLock?: boolean;
+  recentlyMasteredIds?: string[];
 }
 
 export type ScaffoldLevel = 0 | 1 | 2;

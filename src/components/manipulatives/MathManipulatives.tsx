@@ -548,14 +548,12 @@ export const PlaceValueView: React.FC<BaseProps & { challenge: PlaceValueChallen
 }) => {
   const [tens, setTens] = useState(challenge.initialTens ?? 0);
   const [ones, setOnes] = useState(challenge.initialOnes ?? 0);
-  const [mistakes, setMistakes] = useState(0);
   const [solved, setSolved] = useState(false);
   const settleRef = useRef<number | null>(null);
 
   useEffect(() => {
     setTens(challenge.initialTens ?? 0);
     setOnes(challenge.initialOnes ?? 0);
-    setMistakes(0);
     setSolved(false);
     if (settleRef.current) window.clearTimeout(settleRef.current);
     return () => {
@@ -572,10 +570,8 @@ export const PlaceValueView: React.FC<BaseProps & { challenge: PlaceValueChallen
     if (total === challenge.targetNumber) {
       setSolved(true);
       settleRef.current = window.setTimeout(() => {
-        onSolve({ mistakes });
+        onSolve({ mistakes: 0 });
       }, 360);
-    } else if (total > challenge.targetNumber) {
-      setMistakes((m) => m + 1);
     }
   };
 
@@ -585,11 +581,18 @@ export const PlaceValueView: React.FC<BaseProps & { challenge: PlaceValueChallen
 
   return (
     <div className="manipulative-stack">
-      {/* Color-coded target digits so tens (cyan) and ones (gold) map directly to the rods & cubes */}
+      {/* Color-coded target digits on scaffoldLevel >= 1; neutral digits on mastery (scaffoldLevel === 0) */}
       {challenge.mode === 'build-number' ? (
-        <div className="pv-target-digits" aria-hidden="true">
-          <span className="pv-digit-tens">{targetTens}</span>
-          <span className="pv-digit-ones">{targetOnes}</span>
+        <div
+          className={`pv-target-digits ${scaffoldLevel === 0 ? 'is-neutral' : ''}`}
+          aria-hidden="true"
+        >
+          <span className={scaffoldLevel === 0 ? 'pv-digit-neutral' : 'pv-digit-tens'}>
+            {targetTens}
+          </span>
+          <span className={scaffoldLevel === 0 ? 'pv-digit-neutral' : 'pv-digit-ones'}>
+            {targetOnes}
+          </span>
         </div>
       ) : (
         <div className="equation-pill">

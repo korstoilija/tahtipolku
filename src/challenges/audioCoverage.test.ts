@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { PRAISE_PHRASES } from '../audio/soundEngine';
 import {
   evaluateGlyphDrawing,
   GLYPH_TEMPLATES,
@@ -30,6 +31,10 @@ describe('100% Finnish Offline Audio Coverage, Grammar & Writing Audit', () => {
     const badGrammarRegex =
       /\b1 tähteä\b|\b1 askelta\b|\b1 palaa\b|\b1 kymppiä\b|\b1 ykköstä\b|:llä\b|:stä\b|\bx:n\b/i;
 
+    for (const phrase of PRAISE_PHRASES) {
+      if (!manifest[phrase]) missing.add(`[praise] ${phrase}`);
+    }
+
     for (const skill of SKILLS) {
       if (!manifest[skill.title]) missing.add(skill.title);
     }
@@ -39,6 +44,7 @@ describe('100% Finnish Offline Audio Coverage, Grammar & Writing Audit', () => {
         const diff = ((i % 3) + 1) as 1 | 2 | 3;
         const mod = MODALITIES[i % MODALITIES.length];
         const ch = generateChallenge(skill.id, diff, mod);
+        expect(ch.modality, `Missing explicit modality on ${skill.id} (${ch.kind})`).toBeDefined();
 
         const spokenFields: Array<string | undefined> = [
           ch.spokenPrompt,

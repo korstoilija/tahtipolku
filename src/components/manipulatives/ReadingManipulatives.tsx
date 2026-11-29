@@ -16,6 +16,35 @@ interface BaseProps {
   onSolve: (meta: SolveMeta) => void;
 }
 
+type SemanticAnimClass = 'anim-rocket' | 'anim-wind' | 'anim-sun' | 'anim-bounce';
+
+function getSemanticAnimClass(word: string): SemanticAnimClass {
+  const w = word.toLowerCase();
+  if (/(raketti|juna|auto|vene)/.test(w)) return 'anim-rocket';
+  if (/(tuuli|pilvi|sade|sateen|lumi|lumihiutale)/.test(w)) return 'anim-wind';
+  if (/(aurinko|auringon|tähti|valo|tuli|uuni|lamppu|kuu)/.test(w)) return 'anim-sun';
+  return 'anim-bounce';
+}
+
+function extractLeadingEmoji(text: string): string {
+  const firstToken = text.trim().split(/\s+/)[0] ?? '';
+  return /[^\x00-\x7F]/.test(firstToken) && !/^[a-zA-ZäöåÄÖÅ]+$/.test(firstToken)
+    ? firstToken
+    : '✨';
+}
+
+const SemanticPayoffStage: React.FC<{ word: string; emoji: string }> = ({ word, emoji }) => {
+  const animClass = getSemanticAnimClass(word);
+  return (
+    <div className={`semantic-payoff-stage ${animClass}`} aria-live="polite">
+      <span className="semantic-payoff-emoji" aria-hidden="true">
+        {emoji}
+      </span>
+      <span className="semantic-payoff-word">{word}</span>
+    </div>
+  );
+};
+
 // =========================================================================
 // 1. FINGER-SLIDE FINNISH SYLLABLE BLENDER (Liukuminen — Glide across orbs!)
 // =========================================================================
@@ -28,17 +57,31 @@ export const PhonicsBlendView: React.FC<BaseProps & { challenge: PhonicsBlendCha
 }) => {
   const [litIdx, setLitIdx] = useState<number>(-1);
   const [fused, setFused] = useState(false);
+  const [hasBlended, setHasBlended] = useState(false);
   const [wrongIds, setWrongIds] = useState<Set<string>>(() => new Set());
   const [winId, setWinId] = useState<string | null>(null);
+  const [payoff, setPayoff] = useState<{ word: string; emoji: string } | null>(null);
   const trackRef = useRef<HTMLDivElement | null>(null);
   const lastSpokenIdx = useRef<number>(-1);
+  const timersRef = useRef<number[]>([]);
+  const solvedRef = useRef(false);
+
+  const clearTimers = () => {
+    for (const t of timersRef.current) window.clearTimeout(t);
+    timersRef.current = [];
+  };
 
   useEffect(() => {
+    clearTimers();
+    solvedRef.current = false;
     setLitIdx(-1);
     setFused(false);
+    setHasBlended(false);
     setWrongIds(new Set());
     setWinId(null);
+    setPayoff(null);
     lastSpokenIdx.current = -1;
+    return clearTimers;
   }, [challenge.id]);
 
   const triggerIndex = (idx: number) => {
@@ -51,6 +94,7 @@ export const PhonicsBlendView: React.FC<BaseProps & { challenge: PhonicsBlendCha
   };
 
   const handleTrackPointer = (clientX: number, isEnd = false) => {
+    if (locked || solvedRef.current) return;
     const el = trackRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
@@ -58,37 +102,50 @@ export const PhonicsBlendView: React.FC<BaseProps & { challenge: PhonicsBlendCha
     const idx = Math.floor(rel * challenge.tiles.length);
     triggerIndex(idx);
 
+    if (isEnd || idx === challenge.tiles.length - 1) {
+      setHasBlended(true);
+    }
+
     if (isEnd && lastSpokenIdx.current === challenge.tiles.length - 1) {
       // Smoothly fuse syllables & speak the whole blended word!
       setFused(true);
-      window.setTimeout(() => {
+      const t = window.setTimeout(() => {
         speakText(challenge.targetWord, voiceEnabled, 0.88);
       }, 260);
+      timersRef.current.push(t);
     }
   };
 
   const replayBlend = () => {
+    if (locked || solvedRef.current) return;
+    clearTimers();
     setFused(false);
+    setHasBlended(true);
     challenge.tiles.forEach((t, idx) => {
-      window.setTimeout(() => {
+      const timer = window.setTimeout(() => {
         setLitIdx(idx);
         playPop(soundEnabled, idx + 1);
         speakText(t.phonemeSpeak, voiceEnabled, 0.88);
       }, idx * 340);
+      timersRef.current.push(timer);
     });
-    window.setTimeout(() => {
+    const endTimer = window.setTimeout(() => {
       setFused(true);
       speakText(challenge.targetWord, voiceEnabled, 0.88);
     }, challenge.tiles.length * 340 + 180);
+    timersRef.current.push(endTimer);
   };
 
   return (
-    <div className="manipulative-stack">
+    <div className={`manipulative-stack ${payoff ? 'has-payoff' : ''}`}>
+      {payoff && <SemanticPayoffStage word={payoff.word} emoji={payoff.emoji} />}
+
       {/* Continuous Finger-Slide Track */}
       <div
         ref={trackRef}
         className={`slide-blend-track ${fused ? 'is-fused' : ''} ${litIdx === -1 ? 'show-glide-cue' : ''}`}
         onPointerDown={(e) => {
+          if (locked || solvedRef.current) return;
           e.currentTarget.setPointerCapture(e.pointerId);
           lastSpokenIdx.current = -1;
           setFused(false);
@@ -123,8 +180,10 @@ export const PhonicsBlendView: React.FC<BaseProps & { challenge: PhonicsBlendCha
         </button>
       </div>
 
-      {/* Error-Correcting Picture Cards (auto-advances on right tap!) */}
-      <div className={`choice-grid cols-${challenge.choices.length <= 2 ? '2' : '2'}`}>
+      {/* Error-Correcting Picture Cards (gently gated until child slides/blends the track!) */}
+      <div
+        className={`choice-grid cols-2 ${!hasBlended ? 'is-awaiting-blend' : ''}`}
+      >
         {challenge.choices.map((c) => {
           const isWrong = wrongIds.has(c.id);
           const isWin = winId === c.id;
@@ -132,14 +191,28 @@ export const PhonicsBlendView: React.FC<BaseProps & { challenge: PhonicsBlendCha
             <div key={c.id} className="choice-card-wrap">
               <button
                 type="button"
-                disabled={locked || isWrong}
+                disabled={locked || isWrong || !hasBlended || Boolean(winId)}
                 className={`choice-tile picture-choice ${isWrong ? 'is-wrong-dim' : ''} ${
                   isWin ? 'is-win-pop' : ''
                 }`}
                 onClick={() => {
+                  if (!hasBlended || solvedRef.current) return;
                   if (c.id === challenge.answerId) {
+                    solvedRef.current = true;
+                    clearTimers();
                     setWinId(c.id);
-                    onSolve({ mistakes: wrongIds.size });
+                    setPayoff({ word: challenge.targetWord, emoji: c.emoji });
+                    const mistakesCount = wrongIds.size;
+                    let finished = false;
+                    const finishSolve = () => {
+                      if (finished) return;
+                      finished = true;
+                      clearTimers();
+                      onSolve({ mistakes: mistakesCount });
+                    };
+                    const fallback = window.setTimeout(finishSolve, 1100);
+                    timersRef.current.push(fallback);
+                    speakText(challenge.targetWord, voiceEnabled, 0.88, finishSolve);
                   } else {
                     playGentleNudge(soundEnabled);
                     speakText(c.word, voiceEnabled, 0.9);
@@ -151,6 +224,7 @@ export const PhonicsBlendView: React.FC<BaseProps & { challenge: PhonicsBlendCha
               </button>
               <button
                 type="button"
+                disabled={locked || !hasBlended || Boolean(winId)}
                 className="card-audio-btn"
                 onClick={() => speakText(c.word, voiceEnabled, 0.88)}
                 aria-label={`Kuuntele ${c.word}`}
@@ -178,11 +252,21 @@ export const PhonicsBuildView: React.FC<BaseProps & { challenge: PhonicsBuildCha
   const [placedIds, setPlacedIds] = useState<string[]>([]);
   const [shakeTileId, setShakeTileId] = useState<string | null>(null);
   const [mistakes, setMistakes] = useState(0);
+  const [solved, setSolved] = useState(false);
+  const solvedRef = useRef(false);
+  const solveTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
+    if (solveTimerRef.current) window.clearTimeout(solveTimerRef.current);
+    solveTimerRef.current = null;
+    solvedRef.current = false;
     setPlacedIds([]);
     setShakeTileId(null);
     setMistakes(0);
+    setSolved(false);
+    return () => {
+      if (solveTimerRef.current) window.clearTimeout(solveTimerRef.current);
+    };
   }, [challenge.id]);
 
   const placedTiles = placedIds
@@ -190,7 +274,7 @@ export const PhonicsBuildView: React.FC<BaseProps & { challenge: PhonicsBuildCha
     .filter((t): t is NonNullable<typeof t> => Boolean(t));
 
   const tryPlaceTile = (tile: { id: string; grapheme: string; phonemeSpeak: string }) => {
-    if (locked || placedIds.includes(tile.id)) return;
+    if (locked || solvedRef.current || placedIds.includes(tile.id)) return;
     const nextSlotIdx = placedIds.length;
     if (nextSlotIdx >= challenge.solutionTiles.length) return;
 
@@ -200,13 +284,25 @@ export const PhonicsBuildView: React.FC<BaseProps & { challenge: PhonicsBuildCha
       const nextPlaced = [...placedIds, tile.id];
       setPlacedIds(nextPlaced);
       playPop(soundEnabled, nextSlotIdx + 2);
-      speakText(tile.phonemeSpeak, voiceEnabled, 0.9);
 
       if (nextPlaced.length === challenge.solutionTiles.length) {
-        // Auto-complete the exact instant the final syllable snaps into place!
-        window.setTimeout(() => {
+        // Speak the complete word & show semantic payoff without cutting off speech!
+        solvedRef.current = true;
+        setSolved(true);
+        let finished = false;
+        const finishSolve = () => {
+          if (finished) return;
+          finished = true;
+          if (solveTimerRef.current) {
+            window.clearTimeout(solveTimerRef.current);
+            solveTimerRef.current = null;
+          }
           onSolve({ mistakes });
-        }, 320);
+        };
+        solveTimerRef.current = window.setTimeout(finishSolve, 1100);
+        speakText(challenge.targetWord, voiceEnabled, 0.88, finishSolve);
+      } else {
+        speakText(tile.phonemeSpeak, voiceEnabled, 0.9);
       }
     } else {
       // Gentle bounce-back & speak what this tile actually says (impossible to reward-hack!)
@@ -219,15 +315,19 @@ export const PhonicsBuildView: React.FC<BaseProps & { challenge: PhonicsBuildCha
   };
 
   return (
-    <div className="manipulative-stack">
-      <button
-        type="button"
-        className="picture-speaker-card"
-        onClick={() => speakText(challenge.speakWord, voiceEnabled, 0.85)}
-      >
-        <span className="huge-emoji">{challenge.emoji}</span>
-        <Volume2 size={20} className="cyan-text" />
-      </button>
+    <div className={`manipulative-stack ${solved ? 'has-payoff' : ''}`}>
+      {solved ? (
+        <SemanticPayoffStage word={challenge.targetWord} emoji={challenge.emoji} />
+      ) : (
+        <button
+          type="button"
+          className="picture-speaker-card"
+          onClick={() => speakText(challenge.speakWord, voiceEnabled, 0.85)}
+        >
+          <span className="huge-emoji">{challenge.emoji}</span>
+          <Volume2 size={20} className="cyan-text" />
+        </button>
+      )}
 
       {/* Glowing Elkonin Sound Boxes */}
       <div className="phonics-slot-row">
@@ -256,7 +356,7 @@ export const PhonicsBuildView: React.FC<BaseProps & { challenge: PhonicsBuildCha
             <button
               key={tile.id}
               type="button"
-              disabled={locked || used}
+              disabled={locked || solved || used}
               className={`phonics-tile small ${used ? 'used' : ''} ${shaking ? 'is-shake' : ''}`}
               onClick={() => tryPlaceTile(tile)}
             >
@@ -284,15 +384,25 @@ export const MorphemeSnapView: React.FC<BaseProps & { challenge: MorphemeSnapCha
   );
   const [shakeKey, setShakeKey] = useState<string | null>(null);
   const [mistakes, setMistakes] = useState(0);
+  const [solved, setSolved] = useState(false);
+  const solvedRef = useRef(false);
+  const solveTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
+    if (solveTimerRef.current) window.clearTimeout(solveTimerRef.current);
+    solveTimerRef.current = null;
+    solvedRef.current = false;
     setSelected(challenge.slots.map(() => null));
     setShakeKey(null);
     setMistakes(0);
+    setSolved(false);
+    return () => {
+      if (solveTimerRef.current) window.clearTimeout(solveTimerRef.current);
+    };
   }, [challenge.id, challenge.slots]);
 
   const handlePick = (slotIdx: number, opt: string) => {
-    if (locked) return;
+    if (locked || solvedRef.current) return;
     if (opt === challenge.solution[slotIdx]) {
       playPop(soundEnabled, slotIdx + 2);
       const next = [...selected];
@@ -300,8 +410,20 @@ export const MorphemeSnapView: React.FC<BaseProps & { challenge: MorphemeSnapCha
       setSelected(next);
 
       if (next.every((v, i) => v === challenge.solution[i])) {
-        speakText(challenge.resultingWord, voiceEnabled, 0.9);
-        window.setTimeout(() => onSolve({ mistakes }), 320);
+        solvedRef.current = true;
+        setSolved(true);
+        let finished = false;
+        const finishSolve = () => {
+          if (finished) return;
+          finished = true;
+          if (solveTimerRef.current) {
+            window.clearTimeout(solveTimerRef.current);
+            solveTimerRef.current = null;
+          }
+          onSolve({ mistakes });
+        };
+        solveTimerRef.current = window.setTimeout(finishSolve, 1100);
+        speakText(challenge.resultingWord, voiceEnabled, 0.88, finishSolve);
       }
     } else {
       playGentleNudge(soundEnabled);
@@ -312,8 +434,15 @@ export const MorphemeSnapView: React.FC<BaseProps & { challenge: MorphemeSnapCha
   };
 
   return (
-    <div className="manipulative-stack">
-      <div className="clue-card">{challenge.clue}</div>
+    <div className={`manipulative-stack ${solved ? 'has-payoff' : ''}`}>
+      {solved ? (
+        <SemanticPayoffStage
+          word={challenge.resultingWord}
+          emoji={extractLeadingEmoji(challenge.clue)}
+        />
+      ) : (
+        <div className="clue-card">{challenge.clue}</div>
+      )}
 
       <div className="morpheme-preview">
         {selected.map((val, idx) => (
@@ -339,7 +468,7 @@ export const MorphemeSnapView: React.FC<BaseProps & { challenge: MorphemeSnapCha
                 <button
                   key={opt}
                   type="button"
-                  disabled={locked || active}
+                  disabled={locked || solved || active}
                   className={`morpheme-option ${active ? 'active' : ''} ${shaking ? 'is-shake' : ''}`}
                   onClick={() => handlePick(slotIdx, opt)}
                 >

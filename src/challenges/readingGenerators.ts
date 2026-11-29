@@ -307,6 +307,7 @@ function makeBuildFromPool(skillId: string, pool: FiWordSpec[], distractorSyllab
   return {
     id: uid(skillId),
     skillId,
+    modality: 'build',
     kind: 'phonics-build',
     targetWord: item.word,
     emoji: item.emoji,
@@ -338,6 +339,7 @@ export function generateReadingChallenge(
       return {
         id: uid(skillId),
         skillId,
+        modality: 'recognize',
         kind: 'choice',
         visualBadge: item.target.emoji,
         audioWord: item.target.word,
@@ -361,6 +363,7 @@ export function generateReadingChallenge(
       return {
         id: uid(skillId),
         skillId,
+        modality: 'recognize',
         kind: 'choice',
         visualBadge: `${item.cueEmoji} ${item.letter.toUpperCase()}`,
         audioWord: item.cueWord,
@@ -378,6 +381,7 @@ export function generateReadingChallenge(
       return {
         id: uid(skillId),
         skillId,
+        modality: 'recognize',
         kind: 'choice',
         visualBadge: item.emoji,
         audioWord: item.word,
@@ -434,14 +438,14 @@ export function generateReadingChallenge(
       const pairs = [
         { target: { word: 'tuli', emoji: '🔥' }, opts: ['tuli', 'tuuli', 'tulli'] },
         { target: { word: 'tuuli', emoji: '💨' }, opts: ['tuli', 'tuuli', 'tulli'] },
-        { target: { word: 'mato', emoji: '🪱' }, opts: ['mato', 'matto', 'maato'] },
-        { target: { word: 'matto', emoji: '🧶' }, opts: ['mato', 'matto', 'maato'] },
-        { target: { word: 'kukka', emoji: '🌸' }, opts: ['kuka', 'kukka', 'kuukka'] },
-        { target: { word: 'sika', emoji: '🐷' }, opts: ['sika', 'siika', 'sikka'] },
-        { target: { word: 'kissa', emoji: '🐱' }, opts: ['kisa', 'kissa', 'kiissa'] },
-        { target: { word: 'pallo', emoji: '⚽' }, opts: ['palo', 'pallo', 'paalo'] },
+        { target: { word: 'mato', emoji: '🪱' }, opts: ['mato', 'matto', 'maata'] },
+        { target: { word: 'matto', emoji: '🧶' }, opts: ['mato', 'matto', 'maata'] },
+        { target: { word: 'kukka', emoji: '🌸' }, opts: ['kuka', 'kukka', 'kukko'] },
+        { target: { word: 'sika', emoji: '🐷' }, opts: ['sika', 'siika', 'siipi'] },
+        { target: { word: 'kissa', emoji: '🐱' }, opts: ['kisa', 'kissa', 'kassa'] },
+        { target: { word: 'pallo', emoji: '⚽' }, opts: ['palo', 'pallo', 'paalu'] },
         { target: { word: 'takka', emoji: '🪵' }, opts: ['taka', 'takka', 'taakka'] },
-        { target: { word: 'katto', emoji: '🏠' }, opts: ['kato', 'katto', 'kaatto'] },
+        { target: { word: 'katto', emoji: '🏠' }, opts: ['kato', 'katto', 'kaato'] },
         { target: { word: 'sataa', emoji: '🌧️' }, opts: ['sata', 'sataa', 'saata'] },
         { target: { word: 'muta', emoji: '🟤' }, opts: ['muta', 'mutta', 'muuta'] },
       ];
@@ -458,7 +462,7 @@ export function generateReadingChallenge(
         audioWord: item.target.word,
         prompt: 'Kumpi sana?',
         spokenPrompt: `Etsi sana ${item.target.word}!`,
-        choices: shuffle(item.opts).map((w) => ({ id: w, label: w })),
+        choices: shuffle(item.opts).map((w) => ({ id: w, label: w, speakText: w })),
         answerId: item.target.word,
         hint: `${item.target.word}!`,
         explanation: `${item.target.word}!`,
@@ -503,6 +507,7 @@ export function generateReadingChallenge(
       return {
         id: uid(skillId),
         skillId,
+        modality: 'build',
         kind: 'morpheme-snap',
         clue: item.clue,
         slots: ['part1', 'part2'],
@@ -528,6 +533,7 @@ export function generateReadingChallenge(
       return {
         id: uid(skillId),
         skillId,
+        modality: 'recognize',
         kind: 'choice',
         visualBadge: item.word,
         audioWord: item.word,
@@ -544,12 +550,15 @@ export function generateReadingChallenge(
       const items = [
         { clue: '🏠 Talon sisällä', speak: 'Olet talon sisällä. Miten sanotaan?', pre: 'talo', root: '-ssa', word: 'talossa', o1: ['talo', 'metsä', 'koulu'], o2: ['-ssa', '-sta', '-lle'] },
         { clue: '🌲 Pois metsän sisältä', speak: 'Tulet pois metsän sisältä. Miten sanotaan?', pre: 'metsä', root: '-stä', word: 'metsästä', o1: ['metsä', 'talo', 'piha'], o2: ['-stä', '-ssä', '-llä'] },
-        { clue: '📚 Pöydän päällä', speak: 'Kirja on pöydän päällä. Miten sanotaan?', pre: 'pöydä', root: '-llä', word: 'pöydällä', o1: ['pöydä', 'tuoli', 'lattia'], o2: ['-llä', '-ltä', '-lle'] },
+        { clue: '🌳 Metsän sisällä', speak: 'Olet metsän sisällä. Miten sanotaan?', pre: 'metsä', root: '-ssä', word: 'metsässä', o1: ['metsä', 'talo', 'piha'], o2: ['-ssä', '-stä', '-llä'] },
+        { clue: '🎒 Koulun sisällä', speak: 'Olet koulun sisällä. Miten sanotaan?', pre: 'koulu', root: '-ssa', word: 'koulussa', o1: ['koulu', 'talo', 'piha'], o2: ['-ssa', '-sta', '-lle'] },
+        { clue: '☀️ Ulkona pihan puolella', speak: 'Kissa on pihan puolella. Miten sanotaan?', pre: 'piha', root: '-lla', word: 'pihalla', o1: ['piha', 'koulu', 'talo'], o2: ['-lla', '-lta', '-lle'] },
       ];
       const item = pick(items);
       return {
         id: uid(skillId),
         skillId,
+        modality: 'build',
         kind: 'morpheme-snap',
         clue: item.clue,
         slots: ['part1', 'part2'],
@@ -573,6 +582,7 @@ export function generateReadingChallenge(
       return {
         id: uid(skillId),
         skillId,
+        modality: 'build',
         kind: 'morpheme-snap',
         clue: item.clue,
         slots: ['root', 'suffix'],
@@ -597,6 +607,7 @@ export function generateReadingChallenge(
       return {
         id: uid(skillId),
         skillId,
+        modality: 'build',
         kind: 'morpheme-snap',
         clue: item.clue,
         slots: item.sol.length === 3 ? ['prefix', 'root', 'suffix'] : ['part1', 'part2'],

@@ -67,32 +67,64 @@ export const WritingCanvasView: React.FC<WritingCanvasProps> = ({
 
   const svgRef = useRef<SVGSVGElement | null>(null);
   const evalTimerRef = useRef<number | null>(null);
+  const clearTimerRef = useRef<number | null>(null);
 
   const glyph = challenge.targetGlyph.toUpperCase();
   const template = GLYPH_TEMPLATES[glyph] ?? [];
   const isFreehand = scaffoldLevel === 0;
+  const nextStroke =
+    scaffoldLevel >= 1 &&
+    !activeStroke &&
+    status !== 'passed' &&
+    strokes.length > 0 &&
+    strokes.length < template.length
+      ? template[strokes.length]
+      : null;
+  const nextStrokeStart = nextStroke?.[0] ?? null;
 
-  // Animated stardust comet shows proper stroke direction before child starts drawing!
+  // Animated stardust comet shows proper stroke direction before drawing AND for next strokes!
   useEffect(() => {
-    if (scaffoldLevel < 1 || strokes.length > 0 || activeStroke || template.length === 0) {
+    if (
+      scaffoldLevel < 1 ||
+      activeStroke ||
+      status === 'passed' ||
+      template.length === 0 ||
+      strokes.length >= template.length
+    ) {
       setCometPt(null);
       return;
     }
+
+    const activeTemplate =
+      strokes.length === 0 ? template : [template[strokes.length]];
+    let strokeLen = 0;
+    for (const st of activeTemplate) {
+      for (let i = 1; i < st.length; i++) {
+        strokeLen += Math.hypot(st[i].x - st[i - 1].x, st[i].y - st[i - 1].y);
+      }
+    }
+    // For tiny dot strokes (e.g. Ä / Ö dots), the glowing next-stroke start dot is clearer than a moving comet
+    if (strokes.length > 0 && strokeLen <= 8) {
+      setCometPt(null);
+      return;
+    }
+
     let rafId = 0;
     const start = performance.now();
-    const duration = 1750;
+    const duration = strokes.length === 0 ? 1750 : 1100;
+    const pause = strokes.length === 0 ? 550 : 450;
     const tick = (now: number) => {
-      const p = ((now - start) % (duration + 550)) / duration;
+      const p = ((now - start) % (duration + pause)) / duration;
       if (p <= 1) {
-        setCometPt(interpolateTemplatePoint(template, p));
+        setCometPt(interpolateTemplatePoint(activeTemplate, p));
       } else {
-        setCometPt(template[0]?.[0] ?? null);
+        setCometPt(activeTemplate[0]?.[0] ?? null);
       }
       rafId = requestAnimationFrame(tick);
     };
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [challenge.id, scaffoldLevel, strokes.length, activeStroke]);
+  }, [challenge.id, scaffoldLevel, strokes.length, activeStroke, status]);
 
   useEffect(() => {
     setStrokes([]);
@@ -100,8 +132,10 @@ export const WritingCanvasView: React.FC<WritingCanvasProps> = ({
     setStatus('drawing');
     setMistakes(0);
     if (evalTimerRef.current) window.clearTimeout(evalTimerRef.current);
+    if (clearTimerRef.current) window.clearTimeout(clearTimerRef.current);
     return () => {
       if (evalTimerRef.current) window.clearTimeout(evalTimerRef.current);
+      if (clearTimerRef.current) window.clearTimeout(clearTimerRef.current);
     };
   }, [challenge.id]);
 
@@ -115,6 +149,7 @@ export const WritingCanvasView: React.FC<WritingCanvasProps> = ({
   const handlePointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
     if (locked || status === 'passed') return;
     if (evalTimerRef.current) window.clearTimeout(evalTimerRef.current);
+    if (clearTimerRef.current) window.clearTimeout(clearTimerRef.current);
     e.currentTarget.setPointerCapture(e.pointerId);
     const pt = getNormPoint(e);
     setStatus('drawing');
@@ -137,6 +172,8 @@ export const WritingCanvasView: React.FC<WritingCanvasProps> = ({
     setStrokes(nextStrokes);
     setActiveStroke(null);
 
+    // Give generous 1150ms breathing room between strokes of multi-stroke letters (A, E, H, K, Ä, Ö)
+    const evalDelayMs = nextStrokes.length < template.length ? 1150 : 480;
     evalTimerRef.current = window.setTimeout(() => {
       const res = evaluateGlyphDrawing(glyph, nextStrokes, isFreehand);
       if (res.passed) {
@@ -145,12 +182,12 @@ export const WritingCanvasView: React.FC<WritingCanvasProps> = ({
       } else if (res.tooMessy) {
         setStatus('messy');
         setMistakes((m) => m + 1);
-        window.setTimeout(() => {
+        clearTimerRef.current = window.setTimeout(() => {
           setStrokes([]);
           setStatus('drawing');
         }, 620);
       }
-    }, 480);
+    }, evalDelayMs);
   };
 
   return (
@@ -228,6 +265,15 @@ export const WritingCanvasView: React.FC<WritingCanvasProps> = ({
               />
             ))}
 
+          {nextStrokeStart && (
+            <circle
+              cx={(nextStrokeStart.x / 100) * SIZE}
+              cy={(nextStrokeStart.y / 100) * SIZE}
+              r={10}
+              className="writing-start-dot writing-next-dot"
+            />
+          )}
+
           {cometPt && (
             <circle
               cx={(cometPt.x / 100) * SIZE}
@@ -250,6 +296,7 @@ export const WritingCanvasView: React.FC<WritingCanvasProps> = ({
             onClick={() => {
               playTap(soundEnabled);
               if (evalTimerRef.current) window.clearTimeout(evalTimerRef.current);
+              if (clearTimerRef.current) window.clearTimeout(clearTimerRef.current);
               setStrokes([]);
               setActiveStroke(null);
               setStatus('drawing');

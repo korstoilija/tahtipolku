@@ -13,6 +13,7 @@ import {
   advanceDiagnostic,
   applyDiagnosticToProfile,
   composeQuestSession,
+  getChildFrontierStones,
   getFireCompressedDueSkills,
   pickNextBestSkill,
   startDiagnostic,
@@ -265,5 +266,194 @@ describe('Continuous Flow Engine & Adaptive Diagnostic', () => {
     const quest = composeQuestSession(profile, 'm-make-5', 'math', now);
     expect(quest.items).toHaveLength(6);
     expect(quest.items.some((i) => i.role === 'review' || i.role === 'interleave')).toBe(true);
+  });
+
+  it('decays and clears recorded confusions on clean first-try solves (prevents infinite loop)', () => {
+    const now = 1_700_000_000_000;
+    let profile = createLearnerProfile('Lumi', '🦊', now);
+
+    // Record 2 confusions on r-short-vowels and 1 on r-rhymes
+    profile = recordAttempt(
+      profile,
+      'r-short-vowels',
+      {
+        correct: true,
+        responseMs: 3200,
+        scaffoldLevel: 1,
+        mistakesBeforeSolve: 1,
+        modality: 'recognize',
+        confusion: { expected: 'tuli', chosen: 'tuuli' },
+      },
+      now
+    ).profile;
+    profile = recordAttempt(
+      profile,
+      'r-short-vowels',
+      {
+        correct: true,
+        responseMs: 3100,
+        scaffoldLevel: 1,
+        mistakesBeforeSolve: 1,
+        modality: 'recognize',
+        confusion: { expected: 'tuli', chosen: 'tuuli' },
+      },
+      now + 3000
+    ).profile;
+    profile = recordAttempt(
+      profile,
+      'r-rhymes',
+      {
+        correct: true,
+        responseMs: 3000,
+        scaffoldLevel: 1,
+        mistakesBeforeSolve: 1,
+        modality: 'recognize',
+        confusion: { expected: 'sukka', chosen: 'koira' },
+      },
+      now + 6000
+    ).profile;
+
+    expect(profile.confusions?.find((c) => c.skillId === 'r-short-vowels')?.count).toBe(2);
+
+    // First clean solve decrements r-short-vowels count from 2 -> 1, leaves r-rhymes intact
+    profile = recordAttempt(
+      profile,
+      'r-short-vowels',
+      { correct: true, responseMs: 2800, scaffoldLevel: 1, modality: 'recognize' },
+      now + 10000
+    ).profile;
+    expect(profile.confusions?.find((c) => c.skillId === 'r-short-vowels')?.count).toBe(1);
+    expect(profile.confusions?.find((c) => c.skillId === 'r-rhymes')?.count).toBe(1);
+
+    // Second clean solve decrements count to 0 and removes the record completely
+    profile = recordAttempt(
+      profile,
+      'r-short-vowels',
+      { correct: true, responseMs: 2500, scaffoldLevel: 1, modality: 'recognize' },
+      now + 14000
+    ).profile;
+    expect(profile.confusions?.some((c) => c.skillId === 'r-short-vowels')).toBe(false);
+    expect(profile.confusions?.find((c) => c.skillId === 'r-rhymes')?.count).toBe(1);
+  });
+
+  it('tracks recentlyMasteredIds, clears matching pinnedNextSkillId, and allows 16s fluency for write/build', () => {
+    const now = 1_700_000_000_000;
+    let profile = createLearnerProfile('Aino', '🦉', now);
+    profile.pinnedNextSkillId = 'm-count-10';
+
+    // Careful 13.5s freehand write solves still count as fluent!
+    const r1 = recordAttempt(
+      profile,
+      'm-count-10',
+      { correct: true, responseMs: 13500, scaffoldLevel: 1, modality: 'write' },
+      now
+    );
+    expect(r1.profile.skills['m-count-10'].fluentStreak).toBe(1);
+    profile = r1.profile;
+
+    const r2 = recordAttempt(
+      profile,
+      'm-count-10',
+      { correct: true, responseMs: 14200, scaffoldLevel: 1, modality: 'build' },
+      now + 15000
+    );
+    expect(r2.newlyMastered).toBe(true);
+    expect(r2.fastTracked).toBe(true);
+    expect(r2.profile.recentlyMasteredIds).toContain('m-count-10');
+    expect(r2.profile.pinnedNextSkillId).toBeNull();
+  });
+
+  it('allows replaying an already-mastered or due focus skill without wiping focus on step 0', () => {
+    const t0 = 1_700_000_000_000;
+    const profile = createLearnerProfile('ReplayKid', '🌟', t0);
+    profile.skills['m-subitize'] = {
+      skillId: 'm-subitize',
+      mastery: 0.94,
+      stabilityDays: 2,
+      lastReviewedAt: t0 - 4 * DAY_MS, // due!
+      attempts: 5,
+      corrects: 5,
+      streak: 5,
+      fluentStreak: 3,
+      implicitCredit: 0,
+      avgResponseMs: 2600,
+    };
+
+    // Step 0 must NEVER wipe focusSkillId
+    const step0 = pickNextFlowItem(
+      profile,
+      {
+        domainFilter: 'math',
+        focusSkillId: 'm-subitize',
+        stepIndex: 0,
+        recentSkillIds: [],
+        recentModalities: [],
+        pendingRemediationSkillId: null,
+      },
+      t0
+    );
+    expect(step0.item.skillId).toBe('m-subitize');
+    expect(step0.nextFocusSkillId).toBe('m-subitize');
+
+    // Step 1 and 2 continue replay on the already-mastered skill
+    const step2 = pickNextFlowItem(
+      profile,
+      {
+        domainFilter: 'math',
+        focusSkillId: 'm-subitize',
+        stepIndex: 2,
+        recentSkillIds: ['m-subitize', 'm-subitize'],
+        recentModalities: ['recognize', 'write'],
+        pendingRemediationSkillId: null,
+      },
+      t0 + 5000
+    );
+    expect(step2.item.skillId).toBe('m-subitize');
+    expect(step2.nextFocusSkillId).toBe('m-subitize');
+
+    // Step 3 releases focus cleanly after 3 replay steps
+    const step3 = pickNextFlowItem(
+      profile,
+      {
+        domainFilter: 'math',
+        focusSkillId: 'm-subitize',
+        stepIndex: 3,
+        recentSkillIds: ['m-subitize', 'm-subitize', 'm-subitize'],
+        recentModalities: ['recognize', 'write', 'recognize'],
+        pendingRemediationSkillId: null,
+      },
+      t0 + 8000
+    );
+    expect(step3.nextFocusSkillId).toBeNull();
+  });
+
+  it('builds balanced, deduplicated ChildFrontierStones respecting pinnedNextSkillId', () => {
+    const now = 1_700_000_000_000;
+    const profile = createLearnerProfile('StonesKid', '🐼', now);
+
+    // Fresh learner in 'all' mode -> balanced across math & reading, no duplicates, no locked skills
+    const allStones = getChildFrontierStones(profile, 'all', now, 3);
+    expect(allStones).toHaveLength(3);
+    const ids = new Set(allStones.map((s) => s.skillId));
+    expect(ids.size).toBe(3);
+    expect(allStones[0].role).toBe('recommended');
+    expect(allStones[0].isPinned).toBe(false);
+    const domains = new Set(allStones.map((s) => SKILL_MAP[s.skillId].domain));
+    expect(domains.has('math')).toBe(true);
+    expect(domains.has('reading')).toBe(true);
+
+    // Adult pins a reading skill -> Stone 1 in 'reading' and 'all', ignored in 'math'
+    profile.pinnedNextSkillId = 'r-cvc-blend';
+    const pinnedReading = getChildFrontierStones(profile, 'reading', now, 3);
+    expect(pinnedReading[0]).toMatchObject({
+      skillId: 'r-cvc-blend',
+      role: 'recommended',
+      isPinned: true,
+    });
+    expect(new Set(pinnedReading.map((s) => s.skillId)).size).toBe(pinnedReading.length);
+
+    const unpinnedMath = getChildFrontierStones(profile, 'math', now, 3);
+    expect(unpinnedMath[0].isPinned).toBe(false);
+    expect(SKILL_MAP[unpinnedMath[0].skillId].domain).toBe('math');
   });
 });

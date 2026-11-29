@@ -18,6 +18,7 @@ import {
 import type {
   DiagnosticState,
   Domain,
+  DomainFilter,
   LearnerProfile,
   QuestItem,
   QuestSession,
@@ -108,6 +109,133 @@ export function pickNextBestSkill(
 
   // Fallback: highest tier skill in domain
   return pool[pool.length - 1]?.id ?? SKILLS[0].id;
+}
+
+export interface ChildFrontierStone {
+  skillId: string;
+  role: 'recommended' | 'frontier' | 'review';
+  mastery: number;
+  isPinned: boolean;
+}
+
+/**
+ * Selects up to `maxStones` luminous stepping stones for ChildHomeView:
+ * - Stone 1: Adult-pinned skill (if matching domainFilter) or pickNextBestSkill() as 'recommended'
+ * - Stones 2..maxStones: Adjacent open learning/frontier/due skills (preferring active frontier over due,
+ *   balancing math & reading in 'all' mode) with zero duplicates and zero locked clutter.
+ */
+export function getChildFrontierStones(
+  profile: LearnerProfile,
+  domainFilter: DomainFilter,
+  nowMs = getEffectiveNow(profile),
+  maxStones = 3
+): ChildFrontierStone[] {
+  if (maxStones <= 0) return [];
+
+  const stones: ChildFrontierStone[] = [];
+  const used = new Set<string>();
+
+  const pinnedId = profile.pinnedNextSkillId ?? null;
+  const pinnedNode = pinnedId ? SKILL_MAP[pinnedId] : undefined;
+  const pinnedMatchesDomain =
+    Boolean(pinnedNode) &&
+    (domainFilter === 'all' || pinnedNode!.domain === domainFilter);
+
+  if (pinnedId && pinnedMatchesDomain) {
+    stones.push({
+      skillId: pinnedId,
+      role: 'recommended',
+      mastery: profile.skills[pinnedId]?.mastery ?? 0,
+      isPinned: true,
+    });
+    used.add(pinnedId);
+  } else {
+    const primaryId = pickNextBestSkill(profile, domainFilter, nowMs);
+    stones.push({
+      skillId: primaryId,
+      role: 'recommended',
+      mastery: profile.skills[primaryId]?.mastery ?? 0,
+      isPinned: false,
+    });
+    used.add(primaryId);
+  }
+
+  const pickNextOpenCandidate = (filter: DomainFilter): ChildFrontierStone | null => {
+    const pool = filter === 'all' ? SKILLS : getSkillsByDomain(filter);
+
+    const learning = pool
+      .filter((s) => !used.has(s.id) && getSkillStatus(s.id, profile, nowMs) === 'learning')
+      .sort((a, b) => {
+        const mDiff = (profile.skills[b.id]?.mastery ?? 0) - (profile.skills[a.id]?.mastery ?? 0);
+        if (mDiff !== 0) return mDiff;
+        return a.tier - b.tier || a.col - b.col;
+      });
+    if (learning.length > 0) {
+      const s = learning[0];
+      return {
+        skillId: s.id,
+        role: 'frontier',
+        mastery: profile.skills[s.id]?.mastery ?? 0,
+        isPinned: false,
+      };
+    }
+
+    const frontier = pool
+      .filter((s) => !used.has(s.id) && getSkillStatus(s.id, profile, nowMs) === 'frontier')
+      .sort((a, b) => a.tier - b.tier || a.col - b.col);
+    if (frontier.length > 0) {
+      const s = frontier[0];
+      return {
+        skillId: s.id,
+        role: 'frontier',
+        mastery: profile.skills[s.id]?.mastery ?? 0,
+        isPinned: false,
+      };
+    }
+
+    const due = getFireCompressedDueSkills(profile, filter, nowMs).filter((id) => !used.has(id));
+    if (due.length > 0) {
+      const id = due[0];
+      return {
+        skillId: id,
+        role: 'review',
+        mastery: profile.skills[id]?.mastery ?? 0,
+        isPinned: false,
+      };
+    }
+
+    return null;
+  };
+
+  while (stones.length < maxStones) {
+    let candidate: ChildFrontierStone | null = null;
+    if (domainFilter === 'all') {
+      let mathCount = 0;
+      let readingCount = 0;
+      for (const st of stones) {
+        const dom = SKILL_MAP[st.skillId]?.domain;
+        if (dom === 'math') mathCount++;
+        else if (dom === 'reading') readingCount++;
+      }
+      const preferredDomain: DomainFilter =
+        mathCount < readingCount
+          ? 'math'
+          : readingCount < mathCount
+            ? 'reading'
+            : 'all';
+      candidate =
+        pickNextOpenCandidate(preferredDomain) ??
+        (preferredDomain !== 'all' ? pickNextOpenCandidate('all') : null);
+    } else {
+      candidate = pickNextOpenCandidate(domainFilter);
+    }
+
+    if (!candidate) break;
+    stones.push(candidate);
+    used.add(candidate.skillId);
+  }
+
+  return stones;
 }
 
 /**

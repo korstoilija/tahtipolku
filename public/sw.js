@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tahtipolku-offline-v8';
+const CACHE_NAME = 'tahtipolku-offline-v9';
 
 function scoped(relPath) {
   return new URL(relPath.replace(/^\//, ''), self.registration.scope).toString();

@@ -183,6 +183,7 @@ export function generateMathChallenge(
       return {
         id: uid(skillId),
         skillId,
+        modality: 'manipulate',
         kind: 'compare',
         leftCount: left,
         rightCount: right,
@@ -286,6 +287,7 @@ export function generateMathChallenge(
       return {
         id: uid(skillId),
         skillId,
+        modality: 'manipulate',
         kind: 'ten-frame',
         frameSize: 10,
         initialCount: a,
@@ -306,6 +308,7 @@ export function generateMathChallenge(
       return {
         id: uid(skillId),
         skillId,
+        modality: 'manipulate',
         kind: 'number-line',
         min: 0,
         max: 10,
@@ -326,6 +329,7 @@ export function generateMathChallenge(
       return {
         id: uid(skillId),
         skillId,
+        modality: 'build',
         kind: 'place-value',
         mode: 'build-number',
         targetNumber: target,
@@ -343,6 +347,7 @@ export function generateMathChallenge(
       return {
         id: uid(skillId),
         skillId,
+        modality: 'manipulate',
         kind: 'ten-frame',
         frameSize: 20,
         initialCount: a,
@@ -363,6 +368,7 @@ export function generateMathChallenge(
       return {
         id: uid(skillId),
         skillId,
+        modality: 'manipulate',
         kind: 'number-line',
         min: 0,
         max: 20,
@@ -384,6 +390,7 @@ export function generateMathChallenge(
       return {
         id: uid(skillId),
         skillId,
+        modality: 'recognize',
         kind: 'choice',
         visualBadge: `${a} + ? = ${total}`,
         prompt: 'Mikä luku puuttuu?',
@@ -406,6 +413,7 @@ export function generateMathChallenge(
       return {
         id: uid(skillId),
         skillId,
+        modality: 'build',
         kind: 'place-value',
         mode: 'add-two-digit',
         initialTens: aTens,
@@ -431,6 +439,7 @@ export function generateMathChallenge(
       return {
         id: uid(skillId),
         skillId,
+        modality: 'recognize',
         kind: 'choice',
         visualBadge: badge,
         prompt: 'Mikä luku puuttuu jonosta?',
@@ -545,6 +554,7 @@ export function generateMathChallenge(
       return {
         id: uid(skillId),
         skillId,
+        modality: 'manipulate',
         kind: 'fraction-bar',
         denominator: denom,
         targetNumerator: numer,
@@ -569,6 +579,7 @@ export function generateMathChallenge(
       return {
         id: uid(skillId),
         skillId,
+        modality: 'manipulate',
         kind: 'fraction-bar',
         denominator: chosen.d,
         targetNumerator: chosen.n,
@@ -589,6 +600,7 @@ export function generateMathChallenge(
       return {
         id: uid(skillId),
         skillId,
+        modality: 'manipulate',
         kind: 'number-line',
         min: -10,
         max: 10,
@@ -643,6 +655,7 @@ export function generateMathChallenge(
       return {
         id: uid(skillId),
         skillId,
+        modality: 'recognize',
         kind: 'choice',
         visualBadge: item.expr,
         prompt: 'Laske oikeassa järjestyksessä!',
@@ -661,6 +674,7 @@ export function generateMathChallenge(
       return {
         id: uid(skillId),
         skillId,
+        modality: 'manipulate',
         kind: 'balance-scale',
         coef: 1,
         leftConst: a,
@@ -681,6 +695,7 @@ export function generateMathChallenge(
       return {
         id: uid(skillId),
         skillId,
+        modality: 'manipulate',
         kind: 'balance-scale',
         coef,
         leftConst: 0,
@@ -702,6 +717,7 @@ export function generateMathChallenge(
       return {
         id: uid(skillId),
         skillId,
+        modality: 'manipulate',
         kind: 'balance-scale',
         coef,
         leftConst,
@@ -727,6 +743,7 @@ export function generateMathChallenge(
       return {
         id: uid(skillId),
         skillId,
+        modality: 'recognize',
         kind: 'choice',
         visualBadge: `${examples}  |  ${testIn}→?`,
         prompt: 'Mikä tulee ulos koneesta?',

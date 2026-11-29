@@ -51,6 +51,9 @@ export function createLearnerProfile(
     totalStars: 0,
     soundEnabled: true,
     voiceEnabled: true,
+    pinnedNextSkillId: null,
+    parentGateMathLock: false,
+    recentlyMasteredIds: [],
   };
 }
 
@@ -114,6 +117,8 @@ export interface AttemptOutcome {
   modality?: Modality;
   /** Optional confusion pair if learner tapped a specific wrong option */
   confusion?: { expected: string; chosen: string };
+  /** Optional target expected item to narrow confusion decay on clean solves */
+  expected?: string;
 }
 
 export interface AttemptResult {
@@ -169,7 +174,7 @@ export function recordAttempt(
   const nextSkills: Record<string, SkillProgress> = { ...profile.skills };
   const fireEvents: FireCreditEvent[] = [];
 
-  // Record confusion pair if provided
+  // Record confusion pair if provided, OR decay recorded confusions on clean first-try solve
   let nextConfusions: ConfusionRecord[] = [...(profile.confusions ?? [])];
   if (outcome.confusion && outcome.confusion.expected !== outcome.confusion.chosen) {
     const idx = nextConfusions.findIndex(
@@ -194,6 +199,14 @@ export function recordAttempt(
       });
     }
     nextConfusions = nextConfusions.slice(0, 60);
+  } else if (cleanFirstTry && !wasSpamGuess && nextConfusions.length > 0) {
+    nextConfusions = nextConfusions
+      .map((c) => {
+        if (c.skillId !== skillId) return c;
+        if (outcome.expected && c.expected !== outcome.expected) return c;
+        return { ...c, count: c.count - 1 };
+      })
+      .filter((c) => c.count > 0);
   }
 
   const baseGain = 1 / Math.max(3, node.masteryTarget);
@@ -211,8 +224,11 @@ export function recordAttempt(
     newStreak = prev.streak + 1;
     if (outcome.modality) demonstrated.add(outcome.modality);
 
-    // Genuine fluent solve (thoughtful, accurate, within 9s)
-    const isFluent = cleanFirstTry && outcome.responseMs >= 650 && outcome.responseMs <= 9500;
+    // Genuine fluent solve (thoughtful & accurate: up to 16s for write/build, 9.5s otherwise)
+    const fluentMaxMs =
+      outcome.modality === 'write' || outcome.modality === 'build' ? 16000 : 9500;
+    const isFluent =
+      cleanFirstTry && outcome.responseMs >= 650 && outcome.responseMs <= fluentMaxMs;
     newFluentStreak = isFluent ? newFluentStreak + 1 : 0;
 
     // Generative modalities (writing, building, blending) give stronger mastery signal than tapping!
@@ -260,6 +276,9 @@ export function recordAttempt(
       ? outcome.responseMs
       : Math.round(prev.avgResponseMs * 0.7 + outcome.responseMs * 0.3);
 
+  const newlyMastered =
+    previousMastery < MASTERY_THRESHOLD && newMastery >= MASTERY_THRESHOLD;
+
   nextSkills[skillId] = {
     ...prev,
     mastery: Number(newMastery.toFixed(3)),
@@ -273,6 +292,7 @@ export function recordAttempt(
     avgResponseMs: nextAvgMs,
     inferredFromDiagnostic: false,
     fastTracked: prev.fastTracked || fastTracked,
+    masteredAt: newlyMastered ? nowMs : prev.masteredAt,
   };
 
   // --- FIRe (Fractional Implicit Repetition) Propagation ---
@@ -325,8 +345,17 @@ export function recordAttempt(
     }
   }
 
-  const newlyMastered =
-    previousMastery < MASTERY_THRESHOLD && newMastery >= MASTERY_THRESHOLD;
+  let nextRecentlyMastered = profile.recentlyMasteredIds ?? [];
+  let nextPinnedSkillId = profile.pinnedNextSkillId;
+  if (newlyMastered) {
+    nextRecentlyMastered = [
+      ...nextRecentlyMastered.filter((id) => id !== skillId),
+      skillId,
+    ].slice(-5);
+    if (nextPinnedSkillId === skillId) {
+      nextPinnedSkillId = null;
+    }
+  }
 
   const updatedProfile: LearnerProfile = {
     ...profile,
@@ -336,6 +365,8 @@ export function recordAttempt(
     totalStars:
       profile.totalStars +
       (cleanFirstTry && !wasSpamGuess ? (newlyMastered ? 5 : 1) : 0),
+    recentlyMasteredIds: nextRecentlyMastered,
+    pinnedNextSkillId: nextPinnedSkillId,
   };
 
   return {

@@ -65,10 +65,12 @@ function collectChallengeAudio(ch: Challenge): Array<string | undefined> {
     list.push(ch.targetWord);
     for (const c of ch.choices) list.push(c.word);
   } else if (ch.kind === 'phonics-build') {
-    list.push(ch.speakWord);
+    list.push(ch.speakWord, ch.targetWord);
     for (const tile of ch.bankTiles) list.push(tile.phonemeSpeak);
   } else if (ch.kind === 'writing') {
     list.push(ch.speakAudio, ch.contextWord);
+  } else if (ch.kind === 'morpheme-snap') {
+    list.push(ch.resultingWord);
   }
   return list;
 }
@@ -145,13 +147,19 @@ export const FlowView: React.FC<FlowViewProps> = ({
     setTransitioning(false);
     setCelebrationBanner(null);
 
+    let active = true;
     if (profileRef.current.voiceEnabled) {
       const toSpeak = challenge.spokenPrompt ?? challenge.prompt;
-      speakText(toSpeak, true, 0.9);
+      speakText(toSpeak, true, 0.9, () => {
+        if (active) {
+          itemStartTimeRef.current = Date.now();
+        }
+      });
       prefetchSpeech([...collectChallengeAudio(challenge), ...PRAISE_PHRASES], true);
     }
 
     return () => {
+      active = false;
       stopSpeaking();
       clearAdvanceTimers();
     };
@@ -216,7 +224,7 @@ export const FlowView: React.FC<FlowViewProps> = ({
 
     // Speech-synced smooth auto-advance: waits for both min visual settle AND spoken feedback end!
     const minDelayMs = result.newlyMastered ? 1200 : 660;
-    const maxDelayMs = result.newlyMastered ? 3100 : 2100;
+    const maxDelayMs = result.newlyMastered ? 3800 : 2800;
     let minElapsed = false;
     let speechEnded = !result.profile.voiceEnabled;
     let advanced = false;
@@ -293,6 +301,12 @@ export const FlowView: React.FC<FlowViewProps> = ({
 
         {/* Live Skill Mastery Pill (smooth progress without artificial 6-dot walls!) */}
         <div className="flow-skill-pill">
+          <span
+            className={`flow-companion ${celebrationBanner ? 'is-happy' : ''}`}
+            aria-hidden="true"
+          >
+            {profile.avatar}
+          </span>
           <span className="flow-skill-icon">{currentSkill?.icon}</span>
           <div className="flow-bar-wrap">
             <div className="flow-bar-track">

@@ -82,8 +82,8 @@ function strokeTotalLength(strokes: Stroke[]): number {
   return len;
 }
 
-function normalizePoints(pts: Point[]): Point[] {
-  if (pts.length === 0) return [];
+function getNormTransform(pts: Point[]): (p: Point) => Point {
+  if (pts.length === 0) return (p) => p;
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
   for (const p of pts) {
     if (p.x < minX) minX = p.x;
@@ -96,10 +96,15 @@ function normalizePoints(pts: Point[]): Point[] {
   const scale = 74 / Math.max(w, h);
   const cx = (minX + maxX) / 2;
   const cy = (minY + maxY) / 2;
-  return pts.map((p) => ({
+  return (p) => ({
     x: 50 + (p.x - cx) * scale,
     y: 50 + (p.y - cy) * scale,
-  }));
+  });
+}
+
+function normalizePoints(pts: Point[]): Point[] {
+  const transform = getNormTransform(pts);
+  return pts.map(transform);
 }
 
 export interface EvaluationResult {
@@ -123,7 +128,8 @@ export function evaluateGlyphDrawing(
   drawnStrokes: Stroke[],
   freehand: boolean
 ): EvaluationResult {
-  const template = GLYPH_TEMPLATES[glyph.toUpperCase()];
+  const upperGlyph = glyph.toUpperCase();
+  const template = GLYPH_TEMPLATES[upperGlyph];
   if (!template) {
     return { passed: true, coverage: 1, precision: 1, tooShort: false, tooMessy: false };
   }
@@ -145,7 +151,8 @@ export function evaluateGlyphDrawing(
   const rawDrawnPts = sampleStrokes(drawnStrokes, 4);
 
   const tplPts = freehand ? normalizePoints(rawTplPts) : rawTplPts;
-  const drawnPts = freehand ? normalizePoints(rawDrawnPts) : rawDrawnPts;
+  const drawnTransform = freehand ? getNormTransform(rawDrawnPts) : (p: Point) => p;
+  const drawnPts = rawDrawnPts.map(drawnTransform);
 
   // Tolerance radius generous for young fingers (17/100 units)
   const radius = freehand ? 19 : 17;
@@ -174,7 +181,41 @@ export function evaluateGlyphDrawing(
   }
   const precision = accurate / Math.max(1, drawnPts.length);
 
-  const passed = coverage >= 0.66 && precision >= 0.62;
+  // Ä and Ö require explicit upper dot strokes covering the y < 24 dot region
+  // so drawing plain A or O without dots never passes!
+  let hasRequiredDots = true;
+  if (upperGlyph === 'Ä' || upperGlyph === 'Ö') {
+    const tplDotPts = tplPts.filter((p) => p.y < 24);
+    const upperDotStrokes = drawnStrokes.filter((stroke) => {
+      if (stroke.length === 0) return false;
+      const mapped = stroke.map(drawnTransform);
+      let minY = Infinity;
+      let maxY = -Infinity;
+      for (const p of mapped) {
+        if (p.y < minY) minY = p.y;
+        if (p.y > maxY) maxY = p.y;
+      }
+      return minY < 24 && maxY < 34;
+    });
+
+    const upperDotPts = sampleStrokes(upperDotStrokes, 4).map(drawnTransform);
+    if (upperDotPts.length === 0 || tplDotPts.length === 0) {
+      hasRequiredDots = false;
+    } else {
+      let dotsCovered = 0;
+      for (const tp of tplDotPts) {
+        let minD = Infinity;
+        for (const dp of upperDotPts) {
+          const d = dist(tp, dp);
+          if (d < minD) minD = d;
+        }
+        if (minD <= radius + 3) dotsCovered++;
+      }
+      hasRequiredDots = dotsCovered / tplDotPts.length >= 0.75;
+    }
+  }
+
+  const passed = coverage >= 0.66 && precision >= 0.62 && hasRequiredDots;
   return {
     passed,
     coverage,

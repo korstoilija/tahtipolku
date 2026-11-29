@@ -18,6 +18,8 @@ export interface FlowContext {
   domainFilter: DomainFilter;
   /** Optional focused skill chosen by tapping a star (auto-releases once mastered!) */
   focusSkillId: string | null;
+  /** Whether the focused skill was already mastered when the flow began */
+  focusStartedMastered?: boolean;
   /** Step counter inside the continuous flow (0, 1, 2...) */
   stepIndex: number;
   /** Recent skill IDs served to keep variety fresh */
@@ -120,10 +122,25 @@ export function pickNextFlowItem(
     };
   }
 
-  // 2. Release focus skill smoothly once it reaches mastery -> continuous upward progression!
+  // 2. Release focus skill smoothly once it transitions to mastered (or after 3 replay steps if started mastered).
+  // Never wipe focusSkillId on stepIndex === 0 so replaying already-mastered or due skills always works!
   let activeFocus = ctx.focusSkillId;
-  if (activeFocus && isSkillMastered(profile.skills[activeFocus])) {
-    activeFocus = null;
+  if (activeFocus && ctx.stepIndex > 0 && isSkillMastered(profile.skills[activeFocus])) {
+    const focusProg = profile.skills[activeFocus];
+    const justMastered =
+      focusProg?.masteredAt !== undefined &&
+      nowMs - focusProg.masteredAt >= 0 &&
+      nowMs - focusProg.masteredAt <= 60_000;
+
+    if (ctx.focusStartedMastered === true) {
+      if (ctx.stepIndex >= 3) {
+        activeFocus = null;
+      }
+    } else if (ctx.focusStartedMastered === false) {
+      activeFocus = null;
+    } else if (justMastered || ctx.stepIndex >= 3) {
+      activeFocus = null;
+    }
   }
 
   // 3. Every 4th step (index 3, 7, 11...), weave in a FIRe-compressed due review or adjacent interleave
