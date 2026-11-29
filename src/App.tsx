@@ -5,6 +5,7 @@ import { DiagnosticView } from './components/DiagnosticView';
 import { FlowView } from './components/FlowView';
 import { ScienceLabModal } from './components/ScienceLabModal';
 import { SkillTreeCanvas } from './components/SkillTreeCanvas';
+import { SKILL_MAP } from './engine/curriculum';
 import { getEffectiveNow } from './engine/fireEngine';
 import { pickNextBestSkill } from './engine/scheduler';
 import { loadAppState, saveAppState } from './engine/storage';
@@ -195,6 +196,11 @@ export const App: React.FC = () => {
           onQuickStartAdvanced={() => {
             setShowLab(false);
             startFlow(null, 'all');
+          }}
+          onStartSkill={(skillId) => {
+            setShowLab(false);
+            const node = SKILL_MAP[skillId];
+            startFlow(skillId, node?.domain ?? domain);
           }}
           onClose={() => setShowLab(false)}
         />

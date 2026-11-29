@@ -1869,6 +1869,31 @@ button:disabled {
 .mini-toggle.status-mastered,
 .mini-toggle.status-due { background: var(--emerald-soft); color: var(--emerald); }
 
+.debug-toolbar {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.skill-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.mini-play-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #ffd166, #ff9f43);
+  color: #161028;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding-left: 2px;
+}
+
 .add-profile-form {
   padding: 16px;
   border-radius: 18px;

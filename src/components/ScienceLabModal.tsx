@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Clock, FlaskConical, Plus, RotateCcw, UserPlus, Volume2, X, Zap } from 'lucide-react';
+import { Clock, FlaskConical, Play, Plus, RotateCcw, Unlock, UserPlus, Volume2, X, Zap } from 'lucide-react';
 import { speakText, unlockAudio } from '../audio/soundEngine';
 import { SKILL_MAP, SKILLS } from '../engine/curriculum';
 import {
@@ -18,6 +18,7 @@ interface ScienceLabModalProps {
   onAddProfile: (profile: LearnerProfile) => void;
   onUpdateProfile: (profile: LearnerProfile) => void;
   onQuickStartAdvanced?: () => void;
+  onStartSkill?: (skillId: string) => void;
   onClose: () => void;
 }
 
@@ -49,6 +50,7 @@ export const ScienceLabModal: React.FC<ScienceLabModalProps> = ({
   onAddProfile,
   onUpdateProfile,
   onQuickStartAdvanced,
+  onStartSkill,
   onClose,
 }) => {
   const [newName, setNewName] = useState('');
@@ -114,6 +116,35 @@ export const ScienceLabModal: React.FC<ScienceLabModalProps> = ({
     } else {
       onClose();
     }
+  };
+
+  const unlockAllTasksForDebug = () => {
+    const nextSkills = { ...activeProfile.skills };
+    for (const skill of SKILLS) {
+      const existing = nextSkills[skill.id];
+      if (!existing || existing.attempts === 0) {
+        nextSkills[skill.id] = {
+          ...(existing ?? createEmptySkillProgress(skill.id, nowMs)),
+          mastery: Math.max(existing?.mastery ?? 0, 0.25),
+          attempts: Math.max(existing?.attempts ?? 0, 1),
+          stabilityDays: existing?.stabilityDays ?? 3,
+          lastReviewedAt: nowMs,
+        };
+      }
+    }
+    onUpdateProfile({ ...activeProfile, skills: nextSkills });
+  };
+
+  const resetActiveProfile = () => {
+    onUpdateProfile({
+      ...activeProfile,
+      skills: {},
+      fireLog: [],
+      confusions: [],
+      recentSessions: [],
+      totalStars: 0,
+      simulatedDaysOffset: 0,
+    });
   };
 
   const handleCreateProfile = (e: React.FormEvent) => {
@@ -208,6 +239,23 @@ export const ScienceLabModal: React.FC<ScienceLabModalProps> = ({
                     onClick={applyFoundationPresetAndStart}
                   >
                     <Zap size={16} /> Aloita suoraan: Tavut &amp; Kertolasku
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    onClick={() => {
+                      unlockAllTasksForDebug();
+                      onClose();
+                    }}
+                  >
+                    <Unlock size={16} /> Avaa kaikki tehtävät
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-ghost"
+                    onClick={resetActiveProfile}
+                  >
+                    <RotateCcw size={15} /> Nollaa edistyminen
                   </button>
                 </div>
                 {(activeProfile.confusions?.length ?? 0) > 0 ? (
@@ -308,8 +356,24 @@ export const ScienceLabModal: React.FC<ScienceLabModalProps> = ({
 
           {tab === 'skills' && (
             <div className="skills-table">
+              <div className="debug-toolbar">
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={unlockAllTasksForDebug}
+                >
+                  <Unlock size={15} /> Avaa kaikki 44
+                </button>
+                <button
+                  type="button"
+                  className="btn-ghost"
+                  onClick={resetActiveProfile}
+                >
+                  <RotateCcw size={15} /> Nollaa kaikki
+                </button>
+              </div>
               <p className="muted-note">
-                Voit merkitä taitoja käsin hallituiksi tai nollata niitä.
+                Paina ▶ testataksesi mitä tahansa tehtävää suoraan, tai merkitse taito hallituksi.
               </p>
               {statuses.map(({ skill, status, prog, r }) => (
                 <div key={skill.id} className="skill-row">
@@ -326,13 +390,26 @@ export const ScienceLabModal: React.FC<ScienceLabModalProps> = ({
                       </div>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    className={`mini-toggle status-${status}`}
-                    onClick={() => toggleMasterSkill(skill.id)}
-                  >
-                    {status === 'mastered' || status === 'due' ? 'Hallussa ✓' : 'Merkitse'}
-                  </button>
+                  <div className="skill-row-actions">
+                    {onStartSkill && (
+                      <button
+                        type="button"
+                        className="mini-play-btn"
+                        aria-label={`Testaa ${skill.title}`}
+                        title={`Testaa ${skill.title}`}
+                        onClick={() => onStartSkill(skill.id)}
+                      >
+                        <Play size={14} fill="currentColor" />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className={`mini-toggle status-${status}`}
+                      onClick={() => toggleMasterSkill(skill.id)}
+                    >
+                      {status === 'mastered' || status === 'due' ? 'Hallussa ✓' : 'Merkitse'}
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -394,16 +471,7 @@ export const ScienceLabModal: React.FC<ScienceLabModalProps> = ({
                 <button
                   type="button"
                   className="btn-ghost"
-                  onClick={() => {
-                    onUpdateProfile({
-                      ...activeProfile,
-                      skills: {},
-                      fireLog: [],
-                      recentSessions: [],
-                      totalStars: 0,
-                      simulatedDaysOffset: 0,
-                    });
-                  }}
+                  onClick={resetActiveProfile}
                 >
                   <RotateCcw size={15} /> Nollaa pelaajan {activeProfile.name} edistyminen
                 </button>
