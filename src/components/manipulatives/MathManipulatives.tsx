@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Eye, Minus, Plus, RotateCcw } from 'lucide-react';
+import { Eye, RotateCcw } from 'lucide-react';
 import { playGentleNudge, playPop, playTap } from '../../audio/soundEngine';
 import type {
   ArrayBuilderChallenge,
@@ -537,7 +537,7 @@ export const NumberLineView: React.FC<BaseProps & { challenge: NumberLineChallen
 };
 
 // =========================================================================
-// 6. PLACE VALUE (Auto-Settle Completion — Zero Check Button!)
+// 6. PLACE VALUE (2-Tap Montessori 10-Rod & 3×3 Cube Rack — Zero Form Steppers!)
 // =========================================================================
 export const PlaceValueView: React.FC<BaseProps & { challenge: PlaceValueChallenge }> = ({
   challenge,
@@ -549,121 +549,133 @@ export const PlaceValueView: React.FC<BaseProps & { challenge: PlaceValueChallen
   const [tens, setTens] = useState(challenge.initialTens ?? 0);
   const [ones, setOnes] = useState(challenge.initialOnes ?? 0);
   const [mistakes, setMistakes] = useState(0);
+  const [solved, setSolved] = useState(false);
   const settleRef = useRef<number | null>(null);
 
   useEffect(() => {
     setTens(challenge.initialTens ?? 0);
     setOnes(challenge.initialOnes ?? 0);
     setMistakes(0);
+    setSolved(false);
     if (settleRef.current) window.clearTimeout(settleRef.current);
     return () => {
       if (settleRef.current) window.clearTimeout(settleRef.current);
     };
   }, [challenge.id, challenge.initialTens, challenge.initialOnes]);
 
-  const checkAuto = (nextT: number, nextO: number) => {
+  const applySelection = (nextT: number, nextO: number) => {
+    if (locked || solved) return;
+    setTens(nextT);
+    setOnes(nextO);
     if (settleRef.current) window.clearTimeout(settleRef.current);
     const total = nextT * 10 + nextO;
     if (total === challenge.targetNumber) {
+      setSolved(true);
       settleRef.current = window.setTimeout(() => {
         onSolve({ mistakes });
-      }, 420);
+      }, 360);
     } else if (total > challenge.targetNumber) {
       setMistakes((m) => m + 1);
     }
   };
 
   const currentTotal = tens * 10 + ones;
+  const targetTens = Math.floor(challenge.targetNumber / 10);
+  const targetOnes = challenge.targetNumber % 10;
 
   return (
     <div className="manipulative-stack">
-      <div className="pv-board">
-        <div className="pv-column">
-          <div className="pv-header">10</div>
-          <div className="pv-rods">
-            {Array.from({ length: tens }, (_, idx) => (
-              <div key={idx} className="ten-rod">
-                {Array.from({ length: 10 }, (__, seg) => (
-                  <span key={seg} className="rod-seg" />
-                ))}
-              </div>
-            ))}
+      {/* Color-coded target digits so tens (cyan) and ones (gold) map directly to the rods & cubes */}
+      {challenge.mode === 'build-number' ? (
+        <div className="pv-target-digits" aria-hidden="true">
+          <span className="pv-digit-tens">{targetTens}</span>
+          <span className="pv-digit-ones">{targetOnes}</span>
+        </div>
+      ) : (
+        <div className="equation-pill">
+          {(challenge.initialTens ?? 0) * 10 + (challenge.initialOnes ?? 0)} + {challenge.addend} ={' '}
+          <span className="gold-text">{solved ? challenge.targetNumber : '?'}</span>
+        </div>
+      )}
+
+      <div className="pv-rack-board">
+        {/* Left: 9 Tactile 10-Rods (1 tap or slide selects 1..9 tens!) */}
+        <div className="pv-rack-panel is-tens">
+          <div className="pv-rack-top">
+            <span className="pv-rack-badge tens">10</span>
+            <span className="pv-subtotal tens">{tens * 10}</span>
           </div>
-          <div className="pv-steppers">
-            <button
-              type="button"
-              className="btn-ghost icon-only"
-              disabled={locked || tens === 0}
-              onClick={() => {
-                playTap(soundEnabled);
-                const next = Math.max(0, tens - 1);
-                setTens(next);
-                checkAuto(next, ones);
-              }}
-            >
-              <Minus size={20} />
-            </button>
-            <button
-              type="button"
-              className="btn-secondary"
-              disabled={locked || tens >= 9}
-              onClick={() => {
-                playPop(soundEnabled, tens + 2);
-                const next = Math.min(9, tens + 1);
-                setTens(next);
-                checkAuto(next, ones);
-              }}
-            >
-              <Plus size={18} /> 10
-            </button>
+          <div className="pv-rod-rack" role="group" aria-label="Kymppisauvat">
+            {Array.from({ length: 9 }, (_, i) => {
+              const count = i + 1;
+              const isLit = count <= tens;
+              return (
+                <button
+                  key={count}
+                  type="button"
+                  disabled={locked || solved}
+                  aria-label={`${count * 10}`}
+                  onClick={() => {
+                    const next = count === tens ? count - 1 : count;
+                    playPop(soundEnabled, next + 1);
+                    applySelection(next, ones);
+                  }}
+                  className={`pv-rod-slot ${isLit ? 'is-lit' : ''} ${solved && isLit ? 'is-win' : ''}`}
+                >
+                  {Array.from({ length: 10 }, (__, seg) => (
+                    <span key={seg} className="pv-rod-seg" />
+                  ))}
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        <div className="pv-column">
-          <div className="pv-header">1</div>
-          <div className="pv-cubes">
-            {Array.from({ length: ones }, (_, idx) => (
-              <div key={idx} className="one-cube" />
-            ))}
+        {/* Right: 3×3 Montessori Ones Cube Grid (1 tap selects 1..9 ones!) */}
+        <div className="pv-rack-panel is-ones">
+          <div className="pv-rack-top">
+            <span className="pv-rack-badge ones">1</span>
+            <span className="pv-subtotal ones">{ones}</span>
           </div>
-          <div className="pv-steppers">
-            <button
-              type="button"
-              className="btn-ghost icon-only"
-              disabled={locked || ones === 0}
-              onClick={() => {
-                playTap(soundEnabled);
-                const next = Math.max(0, ones - 1);
-                setOnes(next);
-                checkAuto(tens, next);
-              }}
-            >
-              <Minus size={20} />
-            </button>
-            <button
-              type="button"
-              className="btn-secondary"
-              disabled={locked || ones >= 15}
-              onClick={() => {
-                playPop(soundEnabled, ones);
-                const next = Math.min(15, ones + 1);
-                setOnes(next);
-                checkAuto(tens, next);
-              }}
-            >
-              <Plus size={18} /> 1
-            </button>
+          <div className="pv-cube-grid" role="group" aria-label="Ykköskuutiot">
+            {Array.from({ length: 9 }, (_, i) => {
+              const count = i + 1;
+              const isLit = count <= ones;
+              return (
+                <button
+                  key={count}
+                  type="button"
+                  disabled={locked || solved}
+                  aria-label={`${count}`}
+                  onClick={() => {
+                    const next = count === ones ? count - 1 : count;
+                    playPop(soundEnabled, next);
+                    applySelection(tens, next);
+                  }}
+                  className={`pv-cube-slot ${isLit ? 'is-lit' : ''} ${solved && isLit ? 'is-win' : ''}`}
+                />
+              );
+            })}
           </div>
         </div>
       </div>
 
-      {scaffoldLevel >= 1 && <div className="count-pill">{currentTotal}</div>}
+      {/* Live Visual Decomposition Bar: 70 + 3 = 73 */}
+      {scaffoldLevel >= 1 && (
+        <div className={`pv-sum-bar ${solved ? 'is-win-pop' : ''}`}>
+          <span className="cyan-text">{tens * 10}</span>
+          <span className="pv-sum-op">+</span>
+          <span className="gold-text">{ones}</span>
+          <span className="pv-sum-op">=</span>
+          <span className="pv-sum-total">{currentTotal}</span>
+        </div>
+      )}
     </div>
   );
 };
 
 // =========================================================================
-// 7. ARRAY BUILDER (Multiplication — 1-Tap Instant Auto-Complete!)
+// 7. ARRAY BUILDER (Multiplication — Indexed Grid + 1-Tap or Drag!)
 // =========================================================================
 export const ArrayBuilderView: React.FC<BaseProps & { challenge: ArrayBuilderChallenge }> = ({
   challenge,
@@ -676,12 +688,14 @@ export const ArrayBuilderView: React.FC<BaseProps & { challenge: ArrayBuilderCha
   const [selCols, setSelCols] = useState(0);
   const [wrongNums, setWrongNums] = useState<Set<number>>(() => new Set());
   const [mistakes, setMistakes] = useState(0);
+  const [solved, setSolved] = useState(false);
 
   useEffect(() => {
     setSelRows(0);
     setSelCols(0);
     setWrongNums(new Set());
     setMistakes(0);
+    setSolved(false);
   }, [challenge.id]);
 
   if (challenge.mode === 'count-array') {
@@ -726,39 +740,57 @@ export const ArrayBuilderView: React.FC<BaseProps & { challenge: ArrayBuilderCha
 
   return (
     <div className="manipulative-stack">
-      <div className="array-builder-grid">
-        {Array.from({ length: gridSize }, (_, r) =>
-          Array.from({ length: gridSize }, (__, c) => {
-            const active = r < selRows && c < selCols;
-            return (
-              <button
-                key={`${r}-${c}`}
-                type="button"
-                disabled={locked}
-                className={`array-star-cell ${active ? 'active' : ''}`}
-                onClick={() => {
-                  const nr = r + 1;
-                  const nc = c + 1;
-                  setSelRows(nr);
-                  setSelCols(nc);
-                  playPop(soundEnabled, r + c);
-                  const exact = nr === challenge.rows && nc === challenge.cols;
-                  const comm = nr === challenge.cols && nc === challenge.rows;
-                  if (exact || comm) {
-                    onSolve({ mistakes });
-                  } else {
-                    setMistakes((m) => m + 1);
-                  }
-                }}
-              >
-                {active ? '★' : '·'}
-              </button>
-            );
-          })
-        )}
+      <div className="array-with-axes">
+        {/* Column numbers 1..5 */}
+        <div className="array-axis-corner" />
+        {Array.from({ length: gridSize }, (_, c) => (
+          <div
+            key={`col-${c}`}
+            className={`array-axis-num ${c + 1 <= selCols ? 'is-lit' : ''}`}
+          >
+            {c + 1}
+          </div>
+        ))}
+
+        {/* Row number + 5 cells per row */}
+        {Array.from({ length: gridSize }, (_, r) => (
+          <React.Fragment key={`row-${r}`}>
+            <div className={`array-axis-num ${r + 1 <= selRows ? 'is-lit' : ''}`}>
+              {r + 1}
+            </div>
+            {Array.from({ length: gridSize }, (__, c) => {
+              const active = r < selRows && c < selCols;
+              return (
+                <button
+                  key={`${r}-${c}`}
+                  type="button"
+                  disabled={locked || solved}
+                  className={`array-star-cell ${active ? 'active' : ''}`}
+                  onClick={() => {
+                    const nr = r + 1;
+                    const nc = c + 1;
+                    setSelRows(nr);
+                    setSelCols(nc);
+                    playPop(soundEnabled, r + c);
+                    const exact = nr === challenge.rows && nc === challenge.cols;
+                    const comm = nr === challenge.cols && nc === challenge.rows;
+                    if (exact || comm) {
+                      setSolved(true);
+                      onSolve({ mistakes });
+                    } else {
+                      setMistakes((m) => m + 1);
+                    }
+                  }}
+                >
+                  {active ? '★' : '·'}
+                </button>
+              );
+            })}
+          </React.Fragment>
+        ))}
       </div>
 
-      <div className="count-pill">
+      <div className={`count-pill ${solved ? 'is-win-pop' : ''}`}>
         {selRows} × {selCols} = {selRows * selCols}
       </div>
     </div>
@@ -917,18 +949,21 @@ export const BalanceScaleView: React.FC<BaseProps & { challenge: BalanceScaleCha
       </div>
 
       <div className="scale-actions">
-        <button
-          type="button"
-          className="btn-secondary"
-          disabled={locked || !canPeel}
-          onClick={() => {
-            playPop(soundEnabled, 3);
-            setCurLeftConst((v) => v - 1);
-            setCurRightConst((v) => v - 1);
-          }}
-        >
-          − 1 ◆
-        </button>
+        {canPeel && (
+          <button
+            type="button"
+            className="btn-secondary"
+            disabled={locked}
+            onClick={() => {
+              playPop(soundEnabled, 4);
+              const take = curLeftConst;
+              setCurLeftConst(0);
+              setCurRightConst((v) => Math.max(0, v - take));
+            }}
+          >
+            − {curLeftConst} ◆
+          </button>
+        )}
 
         {challenge.coef > 1 && (
           <button

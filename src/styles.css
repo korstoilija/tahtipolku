@@ -1284,73 +1284,189 @@ button:disabled {
 .nl-tick.is-zero .nl-num { color: var(--gold); font-weight: 900; }
 .nl-num { font-size: 0.95rem; font-weight: 700; }
 
-/* ---------- Place Value ---------- */
-.pv-board {
+/* ---------- Place Value (2-Tap Montessori 10-Rod & 3×3 Cube Rack) ---------- */
+.pv-target-digits {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+  padding: 6px 26px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1.5px solid var(--border);
+  font-size: 3rem;
+  font-weight: 900;
+  line-height: 1.1;
+}
+
+.pv-digit-tens { color: var(--cyan); }
+.pv-digit-ones { color: var(--gold); }
+
+.pv-rack-board {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1.35fr 1fr;
   gap: 14px;
   width: 100%;
 }
 
-.pv-column {
-  background: rgba(255, 255, 255, 0.04);
+.pv-rack-panel {
+  background: rgba(255, 255, 255, 0.045);
   border: 2px solid var(--border);
   border-radius: 26px;
   padding: 16px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
 }
 
-.pv-header {
-  font-size: 1.05rem;
+.pv-rack-panel.is-tens { border-color: rgba(92, 225, 230, 0.28); }
+.pv-rack-panel.is-ones { border-color: rgba(255, 209, 102, 0.28); }
+
+.pv-rack-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.pv-rack-badge {
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 0.9rem;
+  font-weight: 900;
+}
+
+.pv-rack-badge.tens { background: var(--cyan-soft); color: var(--cyan); }
+.pv-rack-badge.ones { background: var(--gold-soft); color: var(--gold); }
+
+.pv-subtotal {
+  font-size: 1.45rem;
+  font-weight: 900;
+}
+
+.pv-subtotal.tens { color: var(--cyan); }
+.pv-subtotal.ones { color: var(--gold); }
+
+.pv-rod-rack {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  gap: 6px;
+  height: 144px;
+  align-items: stretch;
+}
+
+.pv-rod-slot {
+  height: 100%;
+  padding: 3px 2px;
+  border-radius: 9px;
+  background: rgba(92, 225, 230, 0.07);
+  border: 1.5px dashed rgba(92, 225, 230, 0.28);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 2px;
+}
+
+.pv-rod-slot:hover:not(:disabled) {
+  background: rgba(92, 225, 230, 0.16);
+  border-color: var(--cyan);
+}
+
+.pv-rod-slot.is-lit {
+  background: linear-gradient(180deg, #5ce1e6, #0284c7);
+  border: 1.5px solid #a5f3fc;
+  box-shadow: 0 0 16px rgba(92, 225, 230, 0.45);
+}
+
+.pv-rod-slot.is-win {
+  background: linear-gradient(180deg, #34d399, #059669);
+  border-color: #a7f3d0;
+}
+
+.pv-rod-seg {
+  width: 100%;
+  flex: 1;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.pv-rod-slot.is-lit .pv-rod-seg {
+  background: rgba(255, 255, 255, 0.34);
+}
+
+.pv-cube-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 44px);
+  grid-template-rows: repeat(3, 44px);
+  gap: 8px;
+  align-content: center;
+  justify-content: center;
+  height: 144px;
+}
+
+.pv-cube-slot {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: rgba(255, 209, 102, 0.07);
+  border: 1.5px dashed rgba(255, 209, 102, 0.3);
+}
+
+.pv-cube-slot:hover:not(:disabled) {
+  background: rgba(255, 209, 102, 0.18);
+  border-color: var(--gold);
+}
+
+.pv-cube-slot.is-lit {
+  background: linear-gradient(135deg, #ffd166, #f59e0b);
+  border: 1.5px solid #fef3c7;
+  box-shadow: 0 0 14px rgba(255, 209, 102, 0.5);
+}
+
+.pv-cube-slot.is-win {
+  background: linear-gradient(135deg, #34d399, #059669);
+  border-color: #a7f3d0;
+}
+
+.pv-sum-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 24px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1.5px solid var(--border);
+  font-size: 1.5rem;
+  font-weight: 900;
+}
+
+.pv-sum-op { color: var(--text-muted); }
+.pv-sum-total { color: var(--text-main); font-size: 1.7rem; }
+
+/* ---------- Array & Fraction ---------- */
+.array-with-axes {
+  display: grid;
+  grid-template-columns: 28px repeat(5, minmax(46px, 56px));
+  gap: 7px;
+  padding: 12px 14px 14px 10px;
+  border-radius: 26px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 2px solid var(--border);
+  align-items: center;
+  justify-items: center;
+}
+
+.array-axis-num {
+  font-size: 0.95rem;
   font-weight: 900;
   color: var(--text-muted);
 }
 
-.pv-rods {
-  min-height: 120px;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  gap: 7px;
-  flex-wrap: wrap;
+.array-axis-num.is-lit {
+  color: var(--gold);
 }
 
-.ten-rod {
-  width: 16px;
-  height: 110px;
-  border-radius: 6px;
-  background: linear-gradient(180deg, #5ce1e6, #0284c7);
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  padding: 2px;
-}
-
-.rod-seg { height: 8px; border-radius: 2px; background: rgba(255, 255, 255, 0.35); }
-
-.pv-cubes {
-  min-height: 120px;
-  display: flex;
-  align-content: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  max-width: 160px;
-}
-
-.one-cube {
-  width: 24px;
-  height: 24px;
-  border-radius: 6px;
-  background: linear-gradient(135deg, #ffd166, #f59e0b);
-}
-
-.pv-steppers { display: flex; gap: 10px; }
-
-/* ---------- Array & Fraction ---------- */
 .array-builder-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(46px, 58px));
@@ -1923,5 +2039,5 @@ button:disabled {
 @media (max-width: 640px) {
   .choice-grid.cols-4 { grid-template-columns: repeat(2, 1fr); }
   .ten-frame-grid { grid-template-columns: repeat(5, minmax(48px, 66px)); gap: 6px; }
-  .pv-board { grid-template-columns: 1fr; }
+  .pv-rack-board { grid-template-columns: 1fr; }
 }

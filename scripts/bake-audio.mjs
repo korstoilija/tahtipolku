@@ -165,7 +165,7 @@ const PHRASES = [
   'Ajattele rivejä ja tähtiä ruudukossa.',
   'Jaa tähdet tasan. Paljonko tulee yhteen ryhmään?',
   'Mieti kertolasku takaperin!',
-  ...[1, 2, 3, 4, 5, 6, 7].map((n) => `Väritä palkista ${fiPieces(n)} ja paina vihreää nappia.`),
+  ...[1, 2, 3, 4, 5, 6, 7].map((n) => `Väritä palkista ${fiPieces(n)}!`),
   ...[1, 2, 3, 4, 5, 6, 7].map((n) => `${fiPieces(n)}!`),
   'Ylempi luku kertoo, montako palaa väritetään.',
   'Väritä alapalkista täsmälleen yhtä pitkä pala kuin yläpalkissa.',

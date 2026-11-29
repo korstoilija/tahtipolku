@@ -549,7 +549,7 @@ export function generateMathChallenge(
         denominator: denom,
         targetNumerator: numer,
         prompt: `Väritä ${numer}/${denom}`,
-        spokenPrompt: `Väritä palkista ${fiPieces(numer)} ja paina vihreää nappia.`,
+        spokenPrompt: `Väritä palkista ${fiPieces(numer)}!`,
         hint: 'Ylempi luku kertoo, montako palaa väritetään.',
         explanation: `${fiPieces(numer)}!`,
       };
