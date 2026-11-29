@@ -831,54 +831,142 @@ button:disabled {
 
 /* Quiet locked stars so only the active sky shines */
 .star-node.status-locked .star-orb {
-  width: 44px;
-  height: 44px;
+  width: 42px;
+  height: 42px;
   background: rgba(255, 255, 255, 0.04);
   border-color: rgba(255, 255, 255, 0.1);
   color: rgba(255, 255, 255, 0.25);
 }
 
-.star-node.status-frontier .star-orb {
-  background: radial-gradient(circle, #253f82 0%, #162552 100%);
-  border-color: var(--cyan);
-  box-shadow: 0 0 24px rgba(92, 225, 230, 0.45);
+.star-node.status-locked.is-shake {
+  animation: starNodeShake 0.36s ease;
 }
 
-.star-node.is-recommended .star-orb {
-  width: 78px;
-  height: 78px;
-  border-color: var(--gold);
-  box-shadow: 0 0 32px rgba(255, 209, 102, 0.55);
-  animation: gentleBreathe 2.6s ease-in-out infinite;
+@keyframes starNodeShake {
+  0%, 100% { transform: translate(-50%, -50%); }
+  25% { transform: translate(calc(-50% - 6px), -50%); }
+  75% { transform: translate(calc(-50% + 6px), -50%); }
 }
 
+/* Available next steps (Frontier & Learning) — vivid cyan */
+.star-node.status-frontier .star-orb,
 .star-node.status-learning .star-orb {
-  border-color: var(--cyan);
+  width: 72px;
+  height: 72px;
+  background: radial-gradient(circle, #244792 0%, #152554 100%);
+  border: 2.5px solid var(--cyan);
+  box-shadow: 0 0 26px rgba(92, 225, 230, 0.48);
+}
+.star-node.status-frontier .star-label,
+.star-node.status-learning .star-label {
+  color: #e0f9ff;
+  font-weight: 800;
 }
 
+/* #1 Recommended Next Step — unmistakable golden beacon + floating pill */
+.star-node.is-recommended .star-orb {
+  width: 82px;
+  height: 82px;
+  background: radial-gradient(circle, #3f3b22 0%, #24211c 100%);
+  border: 3px solid var(--gold);
+  box-shadow: 0 0 36px rgba(255, 209, 102, 0.72);
+  animation: gentleBreathe 2.4s ease-in-out infinite;
+}
+.star-node.is-recommended .star-label {
+  color: var(--gold);
+  font-weight: 900;
+  font-size: 0.9rem;
+}
+
+.star-pulse-ring {
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(255, 209, 102, 0.7);
+  pointer-events: none;
+  animation: beaconPulse 2.2s ease-out infinite;
+}
+
+@keyframes beaconPulse {
+  0% { transform: scale(0.96); opacity: 0.85; }
+  100% { transform: scale(1.36); opacity: 0; }
+}
+
+.star-next-pill {
+  position: absolute;
+  top: -28px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #ffd166, #ff9f43);
+  color: #161028;
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  box-shadow: 0 6px 16px rgba(255, 190, 70, 0.45);
+  pointer-events: none;
+  animation: pillBob 2.2s ease-in-out infinite;
+}
+
+@keyframes pillBob {
+  0%, 100% { transform: translate(-50%, 0); }
+  50% { transform: translate(-50%, -4px); }
+}
+
+/* Completely Done (Mastered) — calm emerald with crisp ✓ corner badge */
 .star-node.status-mastered .star-orb {
-  background: radial-gradient(circle, #18514c 0%, #10323a 100%);
-  border-color: var(--emerald);
-  box-shadow: 0 0 18px rgba(52, 211, 153, 0.35);
+  width: 62px;
+  height: 62px;
+  background: radial-gradient(circle, #176152 0%, #0e3836 100%);
+  border: 2.5px solid var(--emerald);
+  box-shadow: 0 0 16px rgba(52, 211, 153, 0.34);
 }
-.star-node.status-mastered .ring-fg { stroke: var(--emerald); }
+.star-node.status-mastered .star-label {
+  color: #86efac;
+  opacity: 0.9;
+}
 
+/* Due for quick refresh — warm amber with ↻ badge */
 .star-node.status-due .star-orb {
-  background: radial-gradient(circle, #574018 0%, #2c2213 100%);
-  border-color: var(--gold);
-  box-shadow: 0 0 22px rgba(255, 209, 102, 0.45);
+  width: 68px;
+  height: 68px;
+  background: radial-gradient(circle, #5e4417 0%, #2c2213 100%);
+  border: 2.5px solid var(--gold);
+  box-shadow: 0 0 22px rgba(255, 209, 102, 0.48);
 }
 .star-node.status-due .ring-fg { stroke: var(--gold); }
 
-.star-node.is-selected .star-orb {
-  transform: scale(1.12);
-  border-color: #ffffff;
-  box-shadow: 0 0 28px rgba(255, 255, 255, 0.5);
+.star-status-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2.5px solid #0b1022;
+  z-index: 3;
+}
+
+.star-status-badge.is-done {
+  background: var(--emerald);
+  color: #06251c;
+  box-shadow: 0 2px 10px rgba(52, 211, 153, 0.55);
+}
+
+.star-status-badge.is-due {
+  background: var(--gold);
+  color: #1c1406;
+  box-shadow: 0 2px 10px rgba(255, 209, 102, 0.55);
 }
 
 @keyframes gentleBreathe {
-  0%, 100% { box-shadow: 0 0 20px rgba(255, 209, 102, 0.38); }
-  50% { box-shadow: 0 0 38px rgba(255, 209, 102, 0.78); }
+  0%, 100% { box-shadow: 0 0 24px rgba(255, 209, 102, 0.45); }
+  50% { box-shadow: 0 0 42px rgba(255, 209, 102, 0.85); }
 }
 
 /* ---------- Floating Play Dock ---------- */

@@ -19,7 +19,6 @@ type Screen =
 export const App: React.FC = () => {
   const [appState, setAppState] = useState(() => loadAppState());
   const [domain, setDomain] = useState<Domain>('reading');
-  const [selectedSkillId, setSelectedSkillId] = useState<string | null>(null);
   const [screen, setScreen] = useState<Screen>({ kind: 'tree' });
   const [showLab, setShowLab] = useState(false);
 
@@ -73,7 +72,6 @@ export const App: React.FC = () => {
           onComplete={(updated) => {
             updateActiveProfile(updated);
             setScreen({ kind: 'tree' });
-            setSelectedSkillId(null);
           }}
         />
       </div>
@@ -108,7 +106,6 @@ export const App: React.FC = () => {
               playTap(activeProfile.soundEnabled);
               speakText('Matematiikka', activeProfile.voiceEnabled, 0.92);
               setDomain('math');
-              setSelectedSkillId(null);
             }}
           >
             123
@@ -121,7 +118,6 @@ export const App: React.FC = () => {
               playTap(activeProfile.soundEnabled);
               speakText('Lukeminen', activeProfile.voiceEnabled, 0.92);
               setDomain('reading');
-              setSelectedSkillId(null);
             }}
           >
             ABC
@@ -172,8 +168,6 @@ export const App: React.FC = () => {
         domain={domain}
         profile={activeProfile}
         recommendedSkillId={recommendedSkillId}
-        selectedSkillId={selectedSkillId}
-        onSelectSkill={(id) => setSelectedSkillId(id === selectedSkillId ? null : id)}
         onStartSkill={(id) => startFlow(id, domain)}
         onStartDiagnostic={() => setScreen({ kind: 'diagnostic', domain })}
       />
@@ -184,7 +178,6 @@ export const App: React.FC = () => {
           activeProfile={activeProfile}
           onSelectProfile={(id) => {
             setAppState((prev) => ({ ...prev, activeProfileId: id }));
-            setSelectedSkillId(null);
           }}
           onAddProfile={(newP) => {
             setAppState((prev) => ({

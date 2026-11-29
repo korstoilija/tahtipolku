@@ -1,7 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Compass, Lock, Play, Volume2 } from 'lucide-react';
-import { playTap, PRAISE_PHRASES, prefetchSpeech, speakText, unlockAudio } from '../audio/soundEngine';
-import { getSkillsByDomain, SKILL_MAP } from '../engine/curriculum';
+import { Check, Compass, Lock, Play, RotateCw } from 'lucide-react';
+import {
+  playGentleNudge,
+  playTap,
+  PRAISE_PHRASES,
+  prefetchSpeech,
+  unlockAudio,
+} from '../audio/soundEngine';
+import { getSkillsByDomain } from '../engine/curriculum';
 import { getEffectiveNow, getSkillStatus } from '../engine/fireEngine';
 import type { Domain, LearnerProfile, SkillNode, SkillStatus } from '../engine/types';
 
@@ -9,8 +15,6 @@ interface SkillTreeCanvasProps {
   domain: Domain;
   profile: LearnerProfile;
   recommendedSkillId: string;
-  selectedSkillId: string | null;
-  onSelectSkill: (skillId: string) => void;
   onStartSkill: (skillId: string) => void;
   onStartDiagnostic: () => void;
 }
@@ -32,14 +36,13 @@ export const SkillTreeCanvas: React.FC<SkillTreeCanvasProps> = ({
   domain,
   profile,
   recommendedSkillId,
-  selectedSkillId,
-  onSelectSkill,
   onStartSkill,
   onStartDiagnostic,
 }) => {
   const nowMs = getEffectiveNow(profile);
   const skills = useMemo(() => getSkillsByDomain(domain), [domain]);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const [shakeId, setShakeId] = useState<string | null>(null);
   const [canvasWidth, setCanvasWidth] = useState<number>(() =>
     typeof window !== 'undefined' ? Math.min(820, Math.max(340, window.innerWidth - 24)) : 760
   );
@@ -90,8 +93,6 @@ export const SkillTreeCanvas: React.FC<SkillTreeCanvasProps> = ({
     );
   }, [domain, skills, statusMap, profile.voiceEnabled]);
 
-  const selectedNode = selectedSkillId ? SKILL_MAP[selectedSkillId] : null;
-
   return (
     <div className="tree-shell">
       <div className="tree-scroll-area" ref={scrollRef}>
@@ -117,8 +118,6 @@ export const SkillTreeCanvas: React.FC<SkillTreeCanvasProps> = ({
                 const lit =
                   (fromStatus === 'mastered' || fromStatus === 'due') &&
                   toStatus !== 'locked';
-                const highlighted =
-                  selectedSkillId === skill.id || selectedSkillId === prereq.id;
 
                 const midY = (from.y + to.y) / 2;
                 const d = `M ${from.x} ${from.y} C ${from.x} ${midY}, ${to.x} ${midY}, ${to.x} ${to.y}`;
@@ -127,8 +126,8 @@ export const SkillTreeCanvas: React.FC<SkillTreeCanvasProps> = ({
                   <path
                     key={`${prereq.id}->${skill.id}`}
                     d={d}
-                    className={`tree-edge ${lit ? 'is-lit' : ''} ${highlighted ? 'is-highlighted' : ''}`}
-                    strokeWidth={highlighted ? 3 : lit ? 2.2 : 1.4}
+                    className={`tree-edge ${lit ? 'is-lit' : ''}`}
+                    strokeWidth={lit ? 2.2 : 1.4}
                     fill="none"
                   />
                 );
@@ -136,33 +135,42 @@ export const SkillTreeCanvas: React.FC<SkillTreeCanvasProps> = ({
             )}
           </svg>
 
-          {/* Clean Luminous Star Nodes */}
+          {/* Clean Luminous Star Nodes (1-Tap Straight Into Play!) */}
           {skills.map((skill) => {
             const { x, y } = coordsMap[skill.id];
             const status = statusMap[skill.id];
             const prog = profile.skills[skill.id];
             const masteryPct = Math.round((prog?.mastery ?? 0) * 100);
             const isRecommended = skill.id === recommendedSkillId;
-            const isSelected = skill.id === selectedSkillId;
 
             return (
               <button
                 key={skill.id}
                 type="button"
                 className={`star-node status-${status} ${isRecommended ? 'is-recommended' : ''} ${
-                  isSelected ? 'is-selected' : ''
+                  shakeId === skill.id ? 'is-shake' : ''
                 }`}
                 style={{ left: x, top: y }}
                 onClick={() => {
                   unlockAudio();
-                  playTap(profile.soundEnabled);
-                  speakText(skill.title, profile.voiceEnabled, 0.92);
-                  onSelectSkill(skill.id);
+                  if (status === 'locked') {
+                    playGentleNudge(profile.soundEnabled);
+                    setShakeId(skill.id);
+                    window.setTimeout(() => setShakeId(null), 380);
+                    return;
+                  }
+                  onStartSkill(skill.id);
                 }}
                 aria-label={skill.title}
               >
                 <div className="star-orb">
-                  {masteryPct > 0 && (
+                  {isRecommended && <span className="star-pulse-ring" aria-hidden="true" />}
+                  {isRecommended && (
+                    <span className="star-next-pill" aria-hidden="true">
+                      ★ Seuraavaksi
+                    </span>
+                  )}
+                  {masteryPct > 0 && status !== 'mastered' && (
                     <svg className="mastery-ring" viewBox="0 0 64 64">
                       <circle cx="32" cy="32" r="28" className="ring-bg" />
                       <circle
@@ -178,6 +186,16 @@ export const SkillTreeCanvas: React.FC<SkillTreeCanvasProps> = ({
                   <span className="star-icon">
                     {status === 'locked' ? <Lock size={15} /> : skill.icon}
                   </span>
+                  {status === 'mastered' && (
+                    <span className="star-status-badge is-done" aria-label="Valmis">
+                      <Check size={13} strokeWidth={3.2} />
+                    </span>
+                  )}
+                  {status === 'due' && (
+                    <span className="star-status-badge is-due" aria-label="Kerrattavana">
+                      <RotateCw size={12} strokeWidth={2.8} />
+                    </span>
+                  )}
                 </div>
                 {status !== 'locked' && (
                   <span className="star-label">{skill.shortTitle}</span>
@@ -188,61 +206,34 @@ export const SkillTreeCanvas: React.FC<SkillTreeCanvasProps> = ({
         </div>
       </div>
 
-      {/* Minimal Floating Action Dock */}
-      {selectedNode ? (
-        <div className="floating-dock selected-dock">
-          <button
-            type="button"
-            className="dock-speak"
-            onClick={() => speakText(selectedNode.title, profile.voiceEnabled, 0.9)}
-            aria-label="Kuuntele nimi"
-          >
-            <span className="dock-emoji">{selectedNode.icon}</span>
-            <span className="dock-title">{selectedNode.title}</span>
-            <Volume2 size={18} className="cyan-text" />
-          </button>
+      {/* Minimal Floating Action Dock (Quick Continue + Diagnostic) */}
+      <div className="floating-dock home-dock">
+        <button
+          type="button"
+          className="btn-quiet-orb"
+          onClick={() => {
+            unlockAudio();
+            playTap(profile.soundEnabled);
+            onStartDiagnostic();
+          }}
+          title="Etsi taso"
+          aria-label="Etsi taso"
+        >
+          <Compass size={22} />
+        </button>
 
-          <button
-            type="button"
-            className="btn-play-pill"
-            onClick={() => {
-              unlockAudio();
-              onStartSkill(selectedNode.id);
-            }}
-            aria-label="Pelaa"
-          >
-            <Play size={22} fill="currentColor" />
-          </button>
-        </div>
-      ) : (
-        <div className="floating-dock home-dock">
-          <button
-            type="button"
-            className="btn-quiet-orb"
-            onClick={() => {
-              unlockAudio();
-              playTap(profile.soundEnabled);
-              onStartDiagnostic();
-            }}
-            title="Etsi taso"
-            aria-label="Etsi taso"
-          >
-            <Compass size={22} />
-          </button>
-
-          <button
-            type="button"
-            className="btn-play-orb"
-            onClick={() => {
-              unlockAudio();
-              onStartSkill(recommendedSkillId);
-            }}
-            aria-label="Aloita peli"
-          >
-            <Play size={34} fill="currentColor" />
-          </button>
-        </div>
-      )}
+        <button
+          type="button"
+          className="btn-play-orb"
+          onClick={() => {
+            unlockAudio();
+            onStartSkill(recommendedSkillId);
+          }}
+          aria-label="Aloita peli"
+        >
+          <Play size={34} fill="currentColor" />
+        </button>
+      </div>
     </div>
   );
 };
