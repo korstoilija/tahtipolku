@@ -383,6 +383,26 @@ export function generateMathChallenge(
     }
 
     case 'm-missing-addend': {
+      if (preferredModality === 'build') {
+        const total = randInt(6, 12);
+        const a = randInt(2, total - 2);
+        const x = total - a;
+        const tray = uniqueNumberChoices(x, 4, 1, Math.min(9, total - 1)).sort((u, v) => u - v);
+        return {
+          id: uid(skillId),
+          skillId,
+          modality: 'build',
+          kind: 'cuisenaire',
+          targetLength: total,
+          givenLength: a,
+          trayRods: tray,
+          equationLabel: `${a} + ? = ${total}`,
+          prompt: 'Mikä palikka puuttuu?',
+          spokenPrompt: 'Valitse sopiva palikka, jotta palkki täyttyy!',
+          hint: 'Valitse palikka, joka täyttää tyhjän kohdan!',
+          explanation: `Vastaus on ${x}!`,
+        };
+      }
       const a = randInt(3, 9);
       const x = randInt(2, 9);
       const total = a + x;
@@ -404,9 +424,12 @@ export function generateMathChallenge(
 
     case 'm-add-100': {
       const aTens = randInt(1, 5);
-      const aOnes = randInt(1, 6);
+      const aOnes = difficulty === 1 ? randInt(1, 6) : randInt(4, 8);
       const bTens = randInt(1, 3);
-      const bOnes = difficulty === 1 ? randInt(1, 9 - aOnes) : randInt(2, 8);
+      const bOnes =
+        difficulty === 1
+          ? randInt(1, 9 - aOnes)
+          : randInt(Math.max(2, 10 - aOnes), Math.min(7, 15 - aOnes));
       const a = aTens * 10 + aOnes;
       const b = bTens * 10 + bOnes;
       const target = a + b;
@@ -433,19 +456,20 @@ export function generateMathChallenge(
       const missingPos = randInt(2, 4);
       const seq = Array.from({ length: 5 }, (_, i) => (startMult + i) * step);
       const ans = seq[missingPos];
-      const badge = seq.map((v, i) => (i === missingPos ? '?' : String(v))).join(' · ');
       const choices = uniqueNumberChoices(ans, 4, step, ans + step * 3);
       const stepWord = GENITIVE_STEP[step] ?? 'saman';
       return {
         id: uid(skillId),
         skillId,
-        modality: 'recognize',
-        kind: 'choice',
-        visualBadge: badge,
+        modality: 'manipulate',
+        kind: 'skip-jump',
+        step,
+        sequence: seq,
+        missingIndex: missingPos,
+        answer: ans,
+        choices,
         prompt: 'Mikä luku puuttuu jonosta?',
         spokenPrompt: `Lasketaan ${stepWord} välein. Mikä luku puuttuu?`,
-        choices: choices.map((n) => ({ id: String(n), label: String(n) })),
-        answerId: String(ans),
         hint: 'Katso paljonko edellinen luku kasvaa joka askeleella.',
         explanation: `Vastaus on ${ans}!`,
       };
@@ -467,7 +491,7 @@ export function generateMathChallenge(
           givenLength: 0,
           trayRods: tray,
           repeatEqualRod: { rodLength: cols, count: rows },
-          equationLabel: `${rows} × ${cols} = ${total}`,
+          equationLabel: `${rows} × ${cols} = ?`,
           prompt: `Rakenna ${rows} × ${cols}`,
           spokenPrompt: 'Rakenna palkki samanlaisista paloista!',
           hint: 'Valitse samanpituisia palikoita peräkkäin!',
@@ -528,8 +552,31 @@ export function generateMathChallenge(
     }
 
     case 'm-div-share': {
-      const divisor = difficulty === 1 ? randInt(2, 5) : randInt(3, 9);
-      const quotient = difficulty === 1 ? randInt(2, 6) : randInt(3, 9);
+      if (
+        difficulty <= 2 ||
+        (preferredModality !== undefined && preferredModality !== 'recognize')
+      ) {
+        const divisor = difficulty === 1 ? randInt(2, 4) : randInt(2, 5);
+        const quotient = difficulty === 1 ? randInt(2, 5) : randInt(2, 6);
+        const dividend = divisor * quotient;
+        const basketEmoji = pick(['🚀', '🧺', '🛸']);
+        return {
+          id: uid(skillId),
+          skillId,
+          modality: 'manipulate',
+          kind: 'division-dealer',
+          dividend,
+          divisor,
+          quotient,
+          basketEmoji,
+          prompt: `Jaa ${dividend} tähteä ${divisor} koriin!`,
+          spokenPrompt: 'Jaa tähdet tasan. Paljonko tulee yhteen ryhmään?',
+          hint: 'Jaa yksi tähti jokaiseen koriin vuorotellen!',
+          explanation: `Vastaus on ${quotient}!`,
+        };
+      }
+      const divisor = randInt(3, 9);
+      const quotient = randInt(3, 9);
       const dividend = divisor * quotient;
       const choices = uniqueNumberChoices(quotient, 4, 1, 12);
       return {
@@ -538,7 +585,6 @@ export function generateMathChallenge(
         modality: 'recognize',
         kind: 'choice',
         visualBadge: `${dividend} ÷ ${divisor} = ?`,
-        visualArray: { rows: divisor, cols: quotient, mode: 'divide' },
         prompt: `Paljonko on ${dividend} ÷ ${divisor}?`,
         spokenPrompt: 'Jaa tähdet tasan. Paljonko tulee yhteen ryhmään?',
         choices: choices.map((n) => ({ id: String(n), label: String(n) })),

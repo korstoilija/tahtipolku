@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Volume2 } from 'lucide-react';
-import { playGentleNudge, playPop, speakText } from '../../audio/soundEngine';
+import { playGentleNudge, playPop, playSlice, speakText } from '../../audio/soundEngine';
 import type {
   ChoiceChallenge,
   MorphemeSnapChallenge,
@@ -493,17 +493,26 @@ export const ChoiceView: React.FC<
   const [firstConfusion, setFirstConfusion] = useState<string | null>(null);
   const [winId, setWinId] = useState<string | null>(null);
   const [litRows, setLitRows] = useState<number>(0);
+  const [arraySplit, setArraySplit] = useState(false);
 
   useEffect(() => {
     setWrongIds(new Set());
     setFirstConfusion(null);
     setWinId(null);
     setLitRows(0);
+    setArraySplit(false);
   }, [challenge.id]);
 
-  // Dynamic Visual Scaffolding: show multiplication/division star array on scaffoldLevel=2 OR after a mistake!
+  const canLaserSplit = Boolean(
+    challenge.visualArray &&
+      challenge.visualArray.mode === 'multiply' &&
+      challenge.visualArray.rows >= 6
+  );
+
+  // Dynamic Visual Scaffolding: show star array on scaffoldLevel=2, on Laser-Split learning (scaffold>=1), or after a mistake!
   const showVisualArray =
-    Boolean(challenge.visualArray) && (scaffoldLevel === 2 || wrongIds.size > 0);
+    Boolean(challenge.visualArray) &&
+    (scaffoldLevel === 2 || (canLaserSplit && scaffoldLevel >= 1) || wrongIds.size > 0);
 
   return (
     <div className="manipulative-stack">
@@ -524,29 +533,96 @@ export const ChoiceView: React.FC<
         </button>
       )}
 
-      {/* Conceptual Multiplication / Division Visual Array (Tap rows to skip-count!) */}
+      {/* Conceptual Multiplication / Division Visual Array (Tap rows to skip-count, or Laser-Split 5 + rest!) */}
       {showVisualArray && challenge.visualArray && (
-        <div className="scaffold-array-box">
-          {Array.from({ length: challenge.visualArray.rows }, (_, r) => {
-            const isLit = r < litRows || Boolean(winId);
-            const rowSum = (r + 1) * challenge.visualArray!.cols;
-            return (
-              <button
-                key={r}
-                type="button"
-                className={`scaffold-array-row ${isLit ? 'is-lit' : ''}`}
-                onClick={() => {
-                  playPop(soundEnabled, r + 1);
-                  setLitRows(r + 1);
-                }}
-              >
-                <span className="scaffold-row-stars">
-                  {'★'.repeat(challenge.visualArray!.cols)}
-                </span>
-                {isLit && <span className="scaffold-row-sum">{rowSum}</span>}
-              </button>
-            );
-          })}
+        <div className={`scaffold-array-box ${arraySplit ? 'is-split' : ''}`}>
+          {canLaserSplit && (
+            <button
+              type="button"
+              className={`array-split-btn ${arraySplit ? 'is-active' : ''}`}
+              onClick={() => {
+                const next = !arraySplit;
+                setArraySplit(next);
+                if (next) {
+                  playSlice(soundEnabled);
+                } else {
+                  playPop(soundEnabled, 2);
+                }
+              }}
+            >
+              ✂️ Jaa osiin (5 + {challenge.visualArray.rows - 5})
+            </button>
+          )}
+
+          {canLaserSplit && arraySplit ? (
+            <div className="scaffold-array-split">
+              {/* Top 5 × cols golden block */}
+              <div className="array-split-block is-top-gold">
+                <div className="array-split-rows">
+                  {Array.from({ length: 5 }, (_, r) => (
+                    <div key={`top-${r}`} className="array-split-row is-gold">
+                      {'★'.repeat(challenge.visualArray!.cols)}
+                    </div>
+                  ))}
+                </div>
+                <div className="array-split-badge is-gold">
+                  5 × {challenge.visualArray.cols} = {5 * challenge.visualArray.cols}
+                </div>
+              </div>
+
+              {/* Glowing dashed laser divider */}
+              <div className="array-laser-divider" aria-hidden="true">
+                <span className="array-laser-line" />
+                <span className="array-laser-plus">+</span>
+                <span className="array-laser-line" />
+              </div>
+
+              {/* Bottom (rows - 5) × cols cyan block */}
+              <div className="array-split-block is-bottom-cyan">
+                <div className="array-split-rows">
+                  {Array.from({ length: challenge.visualArray.rows - 5 }, (_, r) => (
+                    <div key={`bot-${r}`} className="array-split-row is-cyan">
+                      {'★'.repeat(challenge.visualArray!.cols)}
+                    </div>
+                  ))}
+                </div>
+                <div className="array-split-badge is-cyan">
+                  {challenge.visualArray.rows - 5} × {challenge.visualArray.cols} ={' '}
+                  {(challenge.visualArray.rows - 5) * challenge.visualArray.cols}
+                </div>
+              </div>
+
+              {/* Distributive sum preview (no spoiler until solved!) */}
+              <div className="array-split-sum">
+                <span className="gold-text">{5 * challenge.visualArray.cols}</span> +{' '}
+                <span className="cyan-text">
+                  {(challenge.visualArray.rows - 5) * challenge.visualArray.cols}
+                </span>{' '}
+                = {winId ? challenge.visualArray.rows * challenge.visualArray.cols : '?'}
+              </div>
+            </div>
+          ) : (
+            Array.from({ length: challenge.visualArray.rows }, (_, r) => {
+              const isLit = r < litRows || Boolean(winId);
+              const rowSum = (r + 1) * challenge.visualArray!.cols;
+              return (
+                <button
+                  key={r}
+                  type="button"
+                  className={`scaffold-array-row ${isLit ? 'is-lit' : ''}`}
+                  onClick={() => {
+                    playPop(soundEnabled, r + 1);
+                    setLitRows(r + 1);
+                  }}
+                >
+                  <span className="scaffold-row-stars">
+                    {'★'.repeat(challenge.visualArray!.cols)}
+                  </span>
+                  {isLit && <span className="scaffold-row-sum">{rowSum}</span>}
+                </button>
+              );
+            })
+          )}
         </div>
       )}
 

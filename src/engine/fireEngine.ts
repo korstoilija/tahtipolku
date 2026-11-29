@@ -27,6 +27,7 @@ export function createEmptySkillProgress(skillId: string, nowMs: number): SkillP
     corrects: 0,
     streak: 0,
     fluentStreak: 0,
+    effortlessStreak: 0,
     demonstratedModalities: [],
     implicitCredit: 0,
     avgResponseMs: 0,
@@ -216,6 +217,7 @@ export function recordAttempt(
   let newStability = prev.stabilityDays;
   let newStreak = prev.streak;
   let newFluentStreak = prev.fluentStreak ?? 0;
+  let newEffortlessStreak = prev.effortlessStreak ?? 0;
   let fastTracked = false;
 
   const demonstrated = new Set<Modality>(prev.demonstratedModalities ?? []);
@@ -231,6 +233,10 @@ export function recordAttempt(
       cleanFirstTry && outcome.responseMs >= 650 && outcome.responseMs <= fluentMaxMs;
     newFluentStreak = isFluent ? newFluentStreak + 1 : 0;
 
+    // Effortless first-try solve (<= 6.5s, zero mistakes, no hint, not spam)
+    const isEffortless = cleanFirstTry && outcome.responseMs <= 6500;
+    newEffortlessStreak = isEffortless ? newEffortlessStreak + 1 : 0;
+
     // Generative modalities (writing, building, blending) give stronger mastery signal than tapping!
     const modalityBonus =
       outcome.modality === 'write' || outcome.modality === 'build' ? 1.25 : 1.0;
@@ -239,10 +245,14 @@ export function recordAttempt(
     newMastery = Math.min(1, prev.mastery + gain);
 
     // FAST-TRACK VALIDATION:
-    // If she already knows a foundational skill (Tier 1-2: 2 clean fluent solves in a row;
+    // If she already knows a foundational skill (Tier 1-2: 2 clean fluent or effortless solves in a row;
     // Tier 3+: 3 clean fluent solves in a row), validate mastery right away instead of boring drilling!
     const fastTrackThreshold = node.tier <= 2 ? 2 : 3;
-    if (newFluentStreak >= fastTrackThreshold && newMastery < MASTERY_THRESHOLD) {
+    const effortlessFastTrack = node.tier <= 2 && newEffortlessStreak >= 2;
+    if (
+      (newFluentStreak >= fastTrackThreshold || effortlessFastTrack) &&
+      newMastery < MASTERY_THRESHOLD
+    ) {
       newMastery = 0.9;
       fastTracked = true;
     }
@@ -260,12 +270,14 @@ export function recordAttempt(
     // BUT no mastery inflation from guessing!
     newStreak = 0;
     newFluentStreak = 0;
+    newEffortlessStreak = 0;
     newMastery = prev.mastery; // Hold steady — no reward hacking!
     newStability = Math.max(0.8, prev.stabilityDays * 0.85);
   } else {
     // Explicit miss
     newStreak = 0;
     newFluentStreak = 0;
+    newEffortlessStreak = 0;
     const penalty = prev.mastery >= MASTERY_THRESHOLD ? 0.08 : 0.05;
     newMastery = Math.max(0.05, prev.mastery - penalty);
     newStability = Math.max(0.8, prev.stabilityDays * 0.6);
@@ -288,6 +300,7 @@ export function recordAttempt(
     corrects: prev.corrects + (cleanFirstTry && !wasSpamGuess ? 1 : 0),
     streak: newStreak,
     fluentStreak: newFluentStreak,
+    effortlessStreak: newEffortlessStreak,
     demonstratedModalities: Array.from(demonstrated),
     avgResponseMs: nextAvgMs,
     inferredFromDiagnostic: false,
@@ -384,16 +397,21 @@ export function recordAttempt(
 export function getRecommendedScaffoldLevel(
   progress: SkillProgress | undefined
 ): ScaffoldLevel {
-  if (!progress || progress.attempts === 0) return 2;
-  if (progress.mastery < 0.42 || progress.streak === 0) return 2;
-  if (progress.mastery < 0.78) return 1;
-  return 0;
+  if (!progress) return 2;
+  if (progress.attempts === 0) {
+    return progress.inferredFromDiagnostic && progress.mastery >= 0.72 ? 0 : 2;
+  }
+  if (progress.streak === 0) return 2;
+  if (progress.streak >= 2 || progress.mastery >= 0.72) return 0;
+  if (progress.streak >= 1) return 1;
+  return 2;
 }
 
 export function getRecommendedDifficulty(
   progress: SkillProgress | undefined
 ): 1 | 2 | 3 {
-  if (!progress || progress.mastery < 0.35) return 1;
-  if (progress.mastery < 0.72) return 2;
-  return 3;
+  if (!progress) return 1;
+  if (progress.streak >= 2 || progress.mastery >= 0.65) return 3;
+  if (progress.streak >= 1 || progress.mastery >= 0.25) return 2;
+  return 1;
 }

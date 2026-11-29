@@ -39,6 +39,8 @@ export interface SkillProgress {
   streak: number;
   /** Consecutive fast, first-try, no-hint solves (drives Fast-Track Validation!) */
   fluentStreak: number;
+  /** Consecutive effortless first-try solves (mistakes === 0 && responseMs <= 6500) */
+  effortlessStreak?: number;
   /** Modalities demonstrated cleanly on this skill */
   demonstratedModalities?: Modality[];
   implicitCredit: number;
@@ -103,7 +105,7 @@ export type ScaffoldLevel = 0 | 1 | 2;
 export interface QuestItem {
   id: string;
   skillId: string;
-  role: 'target' | 'review' | 'interleave' | 'remediation';
+  role: 'target' | 'review' | 'interleave' | 'remediation' | 'stretch';
   scaffoldLevel: ScaffoldLevel;
   difficulty: 1 | 2 | 3;
   preferredModality?: Modality;
@@ -145,7 +147,13 @@ export type Challenge =
   | PhonicsBlendChallenge
   | PhonicsBuildChallenge
   | WritingChallenge
-  | MorphemeSnapChallenge;
+  | MorphemeSnapChallenge
+  | PhonemeStretchChallenge
+  | SyllableDrumChallenge
+  | SyllableSliceChallenge
+  | SentenceDecodeChallenge
+  | DivisionDealerChallenge
+  | SkipJumpChallenge;
 
 export interface BaseChallenge {
   id: string;
@@ -290,6 +298,10 @@ export interface WritingChallenge extends BaseChallenge {
   kind: 'writing';
   /** Single character to draw ('A'..'Ö', '0'..'9') */
   targetGlyph: string;
+  /** Optional multi-box word or syllable to write */
+  targetWord?: string;
+  /** Optional letter case mode ('upper' | 'lower') */
+  caseMode?: 'upper' | 'lower';
   /** Optional context emoji + word (e.g. ☀️ + "aurinko") */
   contextEmoji?: string;
   contextWord?: string;
@@ -305,4 +317,54 @@ export interface MorphemeSnapChallenge extends BaseChallenge {
   solution: string[];
   optionsPerSlot: string[][];
   resultingWord: string;
+}
+
+export interface PhonemeStretchChallenge extends BaseChallenge {
+  kind: 'phoneme-stretch';
+  targetWord: string;
+  targetEmoji: string;
+  /** Base slots the child can tap/stretch: e.g. [{ base: 't', stretched: 't', canStretch: false }, { base: 'u', stretched: 'uu', canStretch: true }, { base: 'l', stretched: 'll', canStretch: true }, { base: 'i', stretched: 'ii', canStretch: false }] */
+  slots: Array<{ base: string; stretched: string; canStretch: boolean; targetStretched: boolean }>;
+  /** Lookup map of resulting real Finnish words -> emoji for playful live preview (e.g. { tuli: '🔥', tuuli: '💨', tulli: '🏛️' }) */
+  wordMeanings: Record<string, string>;
+}
+
+export interface SyllableDrumChallenge extends BaseChallenge {
+  kind: 'syllable-drum';
+  word: string;
+  emoji: string;
+  syllables: string[]; // e.g. ['au', 'rin', 'ko']
+  beats: number;
+}
+
+export interface SyllableSliceChallenge extends BaseChallenge {
+  kind: 'syllable-slice';
+  word: string;
+  emoji: string;
+  syllables: string[]; // e.g. ['kis', 'sa'] -> cut after index 2 ('kis' | 'sa')
+}
+
+export interface SentenceDecodeChallenge extends BaseChallenge {
+  kind: 'sentence-decode';
+  words: string[]; // e.g. ['Kissa', 'syö', 'kalaa'] — each word tap-to-hear!
+  fullSentence: string;
+  choices: Array<{ id: string; sceneEmoji: string; label: string }>;
+  answerId: string;
+}
+
+export interface DivisionDealerChallenge extends BaseChallenge {
+  kind: 'division-dealer';
+  dividend: number; // total stars (e.g. 12)
+  divisor: number; // number of rocket baskets (e.g. 3)
+  quotient: number; // stars per basket (e.g. 4)
+  basketEmoji: string; // e.g. '🚀' or '🧺'
+}
+
+export interface SkipJumpChallenge extends BaseChallenge {
+  kind: 'skip-jump';
+  step: number; // e.g. 2, 3, 4, 5, 10
+  sequence: number[]; // length 5, e.g. [4, 8, 12, 16, 20]
+  missingIndex: number; // e.g. 2 (12 is missing)
+  answer: number;
+  choices: number[];
 }

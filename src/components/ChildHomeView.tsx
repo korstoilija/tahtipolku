@@ -354,7 +354,10 @@ export const ChildHomeView: React.FC<ChildHomeViewProps> = ({
       {/* Main 1-screen, zero-scroll meadow */}
       <main className="child-meadow">
         {/* Living Starlight Sky Dome — zero locked nodes! */}
-        <section className="child-sky-dome" aria-label="Oma tähtitaivas">
+        <section
+          className={`child-sky-dome ${skyStars.length === 0 ? 'is-empty' : ''}`}
+          aria-label="Oma tähtitaivas"
+        >
           <svg
             className="sky-dome-svg"
             viewBox={`0 0 ${SKY_W} ${SKY_H}`}
@@ -413,7 +416,11 @@ export const ChildHomeView: React.FC<ChildHomeViewProps> = ({
         </section>
 
         {/* 3 Luminous Frontier Stepping Stones (1-tap straight into play!) */}
-        <section className="child-stones-arc" aria-label="Seuraavat askeleet">
+        <section
+          className="child-stones-arc"
+          data-stone-count={arcStones.length}
+          aria-label="Seuraavat askeleet"
+        >
           {arcStones.map((stone, idx) => {
             const skill = SKILL_MAP[stone.skillId];
             if (!skill) return null;

@@ -1,6 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { RotateCcw, Volume2 } from 'lucide-react';
-import { playPop, playTap, speakText } from '../../audio/soundEngine';
+import { playPop, playSparkle, playTap, speakText } from '../../audio/soundEngine';
 import type { ScaffoldLevel, WritingChallenge } from '../../engine/types';
 import {
   evaluateGlyphDrawing,
@@ -51,6 +51,12 @@ function interpolateTemplatePoint(strokes: Stroke[], progress01: number): Point 
   return last ? last.b : null;
 }
 
+function applyCaseMode(text: string, caseMode?: 'upper' | 'lower'): string {
+  if (caseMode === 'lower') return text.toLowerCase();
+  if (caseMode === 'upper') return text.toUpperCase();
+  return text;
+}
+
 export const WritingCanvasView: React.FC<WritingCanvasProps> = ({
   challenge,
   soundEnabled,
@@ -59,35 +65,66 @@ export const WritingCanvasView: React.FC<WritingCanvasProps> = ({
   locked,
   onComplete,
 }) => {
+  const [charIndex, setCharIndex] = useState(0);
   const [strokes, setStrokes] = useState<Stroke[]>([]);
   const [activeStroke, setActiveStroke] = useState<Stroke | null>(null);
-  const [status, setStatus] = useState<'drawing' | 'messy' | 'passed'>('drawing');
-  const [mistakes, setMistakes] = useState(0);
+  const [status, setStatus] = useState<'drawing' | 'messy' | 'letter-passed' | 'passed'>('drawing');
   const [cometPt, setCometPt] = useState<Point | null>(null);
 
   const svgRef = useRef<SVGSVGElement | null>(null);
   const evalTimerRef = useRef<number | null>(null);
   const clearTimerRef = useRef<number | null>(null);
+  const advanceTimerRef = useRef<number | null>(null);
+  const fallbackTimerRef = useRef<number | null>(null);
+  const mistakesRef = useRef(0);
+  const completedRef = useRef(false);
 
-  const glyph = challenge.targetGlyph.toUpperCase();
-  const template = GLYPH_TEMPLATES[glyph] ?? [];
+  const wordChars = useMemo(() => {
+    if (!challenge.targetWord) return null;
+    return Array.from(applyCaseMode(challenge.targetWord, challenge.caseMode));
+  }, [challenge.targetWord, challenge.caseMode]);
+
+  const isMultiWord = Boolean(wordChars && wordChars.length > 1);
+  const safeCharIndex = wordChars
+    ? Math.min(charIndex, Math.max(0, wordChars.length - 1))
+    : 0;
+
+  const glyph = wordChars
+    ? wordChars[safeCharIndex]
+    : applyCaseMode(challenge.targetGlyph, challenge.caseMode);
+
+  const template = GLYPH_TEMPLATES[glyph] ?? GLYPH_TEMPLATES[glyph.toUpperCase()] ?? [];
+  const isLowercaseGlyph = glyph !== glyph.toUpperCase();
   const isFreehand = scaffoldLevel === 0;
+  const isTransitioning = status === 'passed' || status === 'letter-passed';
+
   const nextStroke =
     scaffoldLevel >= 1 &&
     !activeStroke &&
-    status !== 'passed' &&
+    !isTransitioning &&
     strokes.length > 0 &&
     strokes.length < template.length
       ? template[strokes.length]
       : null;
   const nextStrokeStart = nextStroke?.[0] ?? null;
 
+  const clearTimers = () => {
+    if (evalTimerRef.current) window.clearTimeout(evalTimerRef.current);
+    if (clearTimerRef.current) window.clearTimeout(clearTimerRef.current);
+    if (advanceTimerRef.current) window.clearTimeout(advanceTimerRef.current);
+    if (fallbackTimerRef.current) window.clearTimeout(fallbackTimerRef.current);
+    evalTimerRef.current = null;
+    clearTimerRef.current = null;
+    advanceTimerRef.current = null;
+    fallbackTimerRef.current = null;
+  };
+
   // Animated stardust comet shows proper stroke direction before drawing AND for next strokes!
   useEffect(() => {
     if (
       scaffoldLevel < 1 ||
       activeStroke ||
-      status === 'passed' ||
+      isTransitioning ||
       template.length === 0 ||
       strokes.length >= template.length
     ) {
@@ -103,7 +140,7 @@ export const WritingCanvasView: React.FC<WritingCanvasProps> = ({
         strokeLen += Math.hypot(st[i].x - st[i - 1].x, st[i].y - st[i - 1].y);
       }
     }
-    // For tiny dot strokes (e.g. Ä / Ö dots), the glowing next-stroke start dot is clearer than a moving comet
+    // For tiny dot strokes (e.g. Ä / Ö / ä / ö / i / j dots), the glowing next-stroke start dot is clearer
     if (strokes.length > 0 && strokeLen <= 8) {
       setCometPt(null);
       return;
@@ -124,19 +161,17 @@ export const WritingCanvasView: React.FC<WritingCanvasProps> = ({
     };
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [challenge.id, scaffoldLevel, strokes.length, activeStroke, status]);
+  }, [challenge.id, safeCharIndex, glyph, scaffoldLevel, strokes.length, activeStroke, isTransitioning]);
 
   useEffect(() => {
+    clearTimers();
+    completedRef.current = false;
+    mistakesRef.current = 0;
+    setCharIndex(0);
     setStrokes([]);
     setActiveStroke(null);
     setStatus('drawing');
-    setMistakes(0);
-    if (evalTimerRef.current) window.clearTimeout(evalTimerRef.current);
-    if (clearTimerRef.current) window.clearTimeout(clearTimerRef.current);
-    return () => {
-      if (evalTimerRef.current) window.clearTimeout(evalTimerRef.current);
-      if (clearTimerRef.current) window.clearTimeout(clearTimerRef.current);
-    };
+    return clearTimers;
   }, [challenge.id]);
 
   const getNormPoint = (e: React.PointerEvent<SVGSVGElement>): Point => {
@@ -147,7 +182,7 @@ export const WritingCanvasView: React.FC<WritingCanvasProps> = ({
   };
 
   const handlePointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
-    if (locked || status === 'passed') return;
+    if (locked || isTransitioning) return;
     if (evalTimerRef.current) window.clearTimeout(evalTimerRef.current);
     if (clearTimerRef.current) window.clearTimeout(clearTimerRef.current);
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -158,7 +193,7 @@ export const WritingCanvasView: React.FC<WritingCanvasProps> = ({
   };
 
   const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
-    if (!activeStroke || locked || status === 'passed') return;
+    if (!activeStroke || locked || isTransitioning) return;
     const pt = getNormPoint(e);
     const last = activeStroke[activeStroke.length - 1];
     if (Math.hypot(pt.x - last.x, pt.y - last.y) >= 1.6) {
@@ -167,21 +202,47 @@ export const WritingCanvasView: React.FC<WritingCanvasProps> = ({
   };
 
   const handlePointerUp = () => {
-    if (!activeStroke || locked || status === 'passed') return;
+    if (!activeStroke || locked || isTransitioning) return;
     const nextStrokes = [...strokes, activeStroke];
     setStrokes(nextStrokes);
     setActiveStroke(null);
 
-    // Give generous 1150ms breathing room between strokes of multi-stroke letters (A, E, H, K, Ä, Ö)
+    // Give generous 1150ms breathing room between strokes of multi-stroke letters (A, E, H, K, Ä, Ö, ä, ö, i, j)
     const evalDelayMs = nextStrokes.length < template.length ? 1150 : 480;
     evalTimerRef.current = window.setTimeout(() => {
       const res = evaluateGlyphDrawing(glyph, nextStrokes, isFreehand);
       if (res.passed) {
-        setStatus('passed');
-        onComplete(mistakes);
+        if (isMultiWord && wordChars && safeCharIndex < wordChars.length - 1) {
+          playSparkle(soundEnabled);
+          setStatus('letter-passed');
+          advanceTimerRef.current = window.setTimeout(() => {
+            setCharIndex((idx) => idx + 1);
+            setStrokes([]);
+            setActiveStroke(null);
+            setStatus('drawing');
+          }, 420);
+        } else if (!completedRef.current) {
+          completedRef.current = true;
+          setStatus('passed');
+          if (isMultiWord && challenge.targetWord) {
+            playSparkle(soundEnabled);
+            const spokenWord = (challenge.contextWord ?? challenge.targetWord).toLowerCase();
+            let finished = false;
+            const finishWord = () => {
+              if (finished) return;
+              finished = true;
+              clearTimers();
+              onComplete(mistakesRef.current);
+            };
+            fallbackTimerRef.current = window.setTimeout(finishWord, 1200);
+            speakText(spokenWord, voiceEnabled, 0.86, finishWord);
+          } else {
+            onComplete(mistakesRef.current);
+          }
+        }
       } else if (res.tooMessy) {
         setStatus('messy');
-        setMistakes((m) => m + 1);
+        mistakesRef.current += 1;
         clearTimerRef.current = window.setTimeout(() => {
           setStrokes([]);
           setStatus('drawing');
@@ -194,13 +255,16 @@ export const WritingCanvasView: React.FC<WritingCanvasProps> = ({
     <div className="manipulative-stack">
       {/* Context badge: emoji + missing-letter word mask (e.g. 🐱 _ISSA) or model glyph */}
       <div className="writing-header-row">
-        {(challenge.contextEmoji || challenge.wordMask || isFreehand) && (
+        {(challenge.contextEmoji || challenge.wordMask || isFreehand || isMultiWord) && (
           <button
             type="button"
             className="writing-context-pill"
             onClick={() =>
               speakText(
-                challenge.speakAudio ?? challenge.contextWord ?? glyph,
+                challenge.speakAudio ??
+                  challenge.contextWord ??
+                  challenge.targetWord?.toLowerCase() ??
+                  glyph,
                 voiceEnabled,
                 0.9
               )
@@ -225,6 +289,7 @@ export const WritingCanvasView: React.FC<WritingCanvasProps> = ({
                 )}
               </span>
             ) : (
+              !isMultiWord &&
               isFreehand && <span className="writing-model-glyph">{glyph}</span>
             )}
             <Volume2 size={16} className="cyan-text" />
@@ -232,9 +297,39 @@ export const WritingCanvasView: React.FC<WritingCanvasProps> = ({
         )}
       </div>
 
+      {/* Multi-box Word / Syllable Strip (e.g. [K✓] [A●] [L] [A]) */}
+      {isMultiWord && wordChars && (
+        <div className="writing-word-strip" aria-live="polite">
+          {wordChars.map((ch, idx) => {
+            const isDone = idx < safeCharIndex || status === 'passed';
+            const isActive = idx === safeCharIndex && status !== 'passed';
+            return (
+              <div
+                key={`${ch}-${idx}`}
+                className={`writing-word-box ${isDone ? 'is-done' : ''} ${
+                  isActive ? 'is-active' : ''
+                }`}
+              >
+                <span className="writing-word-char">{ch}</span>
+                {isDone && (
+                  <span className="writing-box-badge is-check" aria-hidden="true">
+                    ✓
+                  </span>
+                )}
+                {isActive && (
+                  <span className="writing-box-badge is-dot" aria-hidden="true">
+                    ●
+                  </span>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
       {/* Starlight Drawing Slate */}
       <div
-        className={`writing-slate ${status === 'passed' ? 'is-passed' : ''} ${
+        className={`writing-slate ${isTransitioning ? 'is-passed' : ''} ${
           status === 'messy' ? 'is-messy' : ''
         }`}
       >
@@ -247,6 +342,15 @@ export const WritingCanvasView: React.FC<WritingCanvasProps> = ({
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
         >
+          {isLowercaseGlyph && (
+            <line
+              x1={24}
+              y1={SIZE * 0.36}
+              x2={SIZE - 24}
+              y2={SIZE * 0.36}
+              className="writing-midline"
+            />
+          )}
           <line
             x1={24}
             y1={SIZE * 0.88}
@@ -259,7 +363,7 @@ export const WritingCanvasView: React.FC<WritingCanvasProps> = ({
           {scaffoldLevel >= 1 &&
             template.map((st, idx) => (
               <path
-                key={`tpl-${idx}`}
+                key={`tpl-${safeCharIndex}-${idx}`}
                 d={toSvgPath(st)}
                 className={`writing-guide ${scaffoldLevel === 2 ? 'strong' : 'faint'}`}
               />
@@ -289,7 +393,7 @@ export const WritingCanvasView: React.FC<WritingCanvasProps> = ({
           {activeStroke && <path d={toSvgPath(activeStroke)} className="writing-ink live" />}
         </svg>
 
-        {strokes.length > 0 && status !== 'passed' && (
+        {strokes.length > 0 && !isTransitioning && (
           <button
             type="button"
             className="writing-clear-btn"

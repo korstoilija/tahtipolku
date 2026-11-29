@@ -13,7 +13,7 @@ export function getChallengeTargetKey(ch: Challenge): string {
     case 'choice':
       return `${ch.skillId}:choice:${ch.answerId}:${ch.visualBadge ?? ''}`;
     case 'writing':
-      return `${ch.skillId}:write:${ch.targetGlyph}:${ch.wordMask ?? ''}`;
+      return `${ch.skillId}:write:${ch.targetWord ?? ch.targetGlyph}:${ch.caseMode ?? 'upper'}:${ch.wordMask ?? ''}`;
     case 'phonics-blend':
       return `${ch.skillId}:blend:${ch.targetWord}`;
     case 'phonics-build':
@@ -38,6 +38,18 @@ export function getChallengeTargetKey(ch: Challenge): string {
       return `${ch.skillId}:bal:${ch.coef}x+${ch.leftConst}=${ch.rightConst}`;
     case 'cuisenaire':
       return `${ch.skillId}:cuis:${ch.givenLength}:${ch.targetLength}`;
+    case 'phoneme-stretch':
+      return `${ch.skillId}:stretch:${ch.targetWord}`;
+    case 'syllable-drum':
+      return `${ch.skillId}:drum:${ch.word}`;
+    case 'syllable-slice':
+      return `${ch.skillId}:slice:${ch.word}`;
+    case 'sentence-decode':
+      return `${ch.skillId}:sent:${ch.fullSentence}`;
+    case 'division-dealer':
+      return `${ch.skillId}:div:${ch.dividend}/${ch.divisor}`;
+    case 'skip-jump':
+      return `${ch.skillId}:skip:${ch.step}:${ch.sequence.join(',')}:${ch.missingIndex}`;
   }
 }
 

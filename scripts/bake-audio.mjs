@@ -40,6 +40,8 @@ const ALL_WORDS = [
   'lumiukko', 'sateenkaari', 'jääkarhu', 'auringonkukka', 'puutarha',
   'talossa', 'metsästä', 'metsässä', 'koulussa', 'pihalla', 'kirjasto', 'iloinen', 'valoisa',
   'ystävällinen', 'kotitalo', 'lumihiutale',
+  'syö', 'kalaa', 'paistaa', 'omenaa', 'lentää', 'kukkaan', 'juoksee', 'näkee',
+  'kukan', 'nukkuu', 'iso', 'menee', 'seisoo', 'kelluu', 'vedessä', 'munii', 'munan',
 ];
 
 const ALL_SYLLABLES = [
@@ -50,6 +52,7 @@ const ALL_SYLLABLES = [
   'rin', 'man', 'sik', 'per', 'ho', 'nen', 'ba', 'naa', 'o', 'me',
   'täh', 'ti', 'lin', 'lamp', 'kar', 'hu', 'pil', 'vi', 'sor',
   'oi', 'ei', 'uo', 'pe',
+  'di', 'sau', 'rus',
 ];
 
 const PHRASES = [
@@ -173,6 +176,7 @@ const PHRASES = [
   'Paljonko on tämä kertolasku?',
   'Ajattele rivejä ja tähtiä ruudukossa.',
   'Jaa tähdet tasan. Paljonko tulee yhteen ryhmään?',
+  'Jaa yksi tähti jokaiseen koriin vuorotellen!',
   'Mieti kertolasku takaperin!',
   ...[1, 2, 3, 4, 5, 6, 7].map((n) => `Väritä palkista ${fiPieces(n)}!`),
   ...[1, 2, 3, 4, 5, 6, 7].map((n) => `${fiPieces(n)}!`),
@@ -278,6 +282,36 @@ const PHRASES = [
 
   // All Syllables
   ...ALL_SYLLABLES,
+
+  // Phase 2 Pedagogical Super-Toys: Phoneme Stretch, Rhythm Drum, Syllable Slice, Decodable Sentences, Lowercase & Word Writing
+  'Lue lause ja valitse oikea kuva!',
+  'Kissa syö kalaa',
+  'Aurinko paistaa',
+  'Pieni hiiri syö omenaa',
+  'Perhonen lentää kukkaan',
+  'Koira juoksee',
+  'Lintu lentää',
+  'Kettu näkee kukan',
+  'Karhu nukkuu metsässä',
+  'Iso juna menee',
+  'Lumiukko seisoo pihalla',
+  'Vene kelluu vedessä',
+  'Kana munii munan',
+  ...['tuli', 'tuuli', 'mato', 'matto', 'kukka', 'sika', 'siika', 'kissa', 'pallo', 'takka', 'katto', 'sataa', 'muta'].map(
+    (w) => `Tee sana ${w}!`
+  ),
+  ...['puu', 'kuu', 'talo', 'kissa', 'kala', 'aurinko', 'perhonen', 'mansikka', 'banaani', 'dinosaurus'].map(
+    (w) => `Rumpauta sana ${w}!`
+  ),
+  ...['kissa', 'talo', 'aurinko', 'mansikka', 'koira', 'perhonen', 'banaani', 'pallo', 'kukka', 'lintu'].map(
+    (w) => `Katkaise sana ${w} tavuihin!`
+  ),
+  ...['A', 'I', 'O', 'U', 'E', 'S', 'N', 'T', 'L', 'M', 'K', 'P', 'R', 'V', 'H', 'J', 'Ä', 'Ö', 'Y', 'D', 'G', 'B', 'F', 'C', 'W'].map(
+    (ch) => `Piirrä pieni kirjain ${ch}!`
+  ),
+  ...['kala', 'talo', 'juna', 'kissa', 'pallo', 'tuuli', 'uuni', 'saari', 'hiiri'].map(
+    (w) => `Kirjoita sana ${w}!`
+  ),
 ];
 
 function keyFor(text) {

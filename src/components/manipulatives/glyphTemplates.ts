@@ -46,6 +46,33 @@ export const GLYPH_TEMPLATES: Record<string, Stroke[]> = {
   Y: [[{ x: 22, y: 14 }, { x: 50, y: 50 }], [{ x: 78, y: 14 }, { x: 50, y: 50 }, { x: 50, y: 88 }]],
   Ä: [[{ x: 50, y: 24 }, { x: 22, y: 88 }], [{ x: 50, y: 24 }, { x: 78, y: 88 }], [{ x: 32, y: 64 }, { x: 68, y: 64 }], [{ x: 36, y: 10 }, { x: 38, y: 14 }], [{ x: 62, y: 10 }, { x: 64, y: 14 }]],
   Ö: [[{ x: 50, y: 24 }, { x: 24, y: 40 }, { x: 24, y: 72 }, { x: 50, y: 88 }, { x: 76, y: 72 }, { x: 76, y: 40 }, { x: 50, y: 24 }], [{ x: 36, y: 10 }, { x: 38, y: 14 }], [{ x: 62, y: 10 }, { x: 64, y: 14 }]],
+
+  // Lowercase Finnish Letters (a-ö, single-story school print)
+  a: [[{ x: 68, y: 44 }, { x: 50, y: 36 }, { x: 28, y: 46 }, { x: 26, y: 68 }, { x: 46, y: 86 }, { x: 68, y: 74 }], [{ x: 70, y: 36 }, { x: 70, y: 86 }]],
+  b: [[{ x: 30, y: 12 }, { x: 30, y: 86 }], [{ x: 30, y: 50 }, { x: 52, y: 38 }, { x: 74, y: 52 }, { x: 74, y: 74 }, { x: 52, y: 86 }, { x: 30, y: 76 }]],
+  c: [[{ x: 72, y: 44 }, { x: 50, y: 36 }, { x: 28, y: 50 }, { x: 28, y: 72 }, { x: 50, y: 86 }, { x: 72, y: 78 }]],
+  d: [[{ x: 70, y: 50 }, { x: 48, y: 38 }, { x: 26, y: 52 }, { x: 26, y: 74 }, { x: 48, y: 86 }, { x: 70, y: 76 }], [{ x: 70, y: 12 }, { x: 70, y: 86 }]],
+  e: [[{ x: 28, y: 60 }, { x: 74, y: 60 }, { x: 70, y: 44 }, { x: 50, y: 36 }, { x: 28, y: 50 }, { x: 28, y: 74 }, { x: 50, y: 86 }, { x: 72, y: 78 }]],
+  f: [[{ x: 68, y: 18 }, { x: 54, y: 12 }, { x: 44, y: 24 }, { x: 44, y: 86 }], [{ x: 28, y: 44 }, { x: 66, y: 44 }]],
+  g: [[{ x: 70, y: 44 }, { x: 50, y: 34 }, { x: 28, y: 46 }, { x: 28, y: 64 }, { x: 50, y: 74 }, { x: 70, y: 62 }], [{ x: 70, y: 34 }, { x: 70, y: 82 }, { x: 54, y: 94 }, { x: 32, y: 88 }]],
+  h: [[{ x: 28, y: 12 }, { x: 28, y: 86 }], [{ x: 28, y: 54 }, { x: 48, y: 38 }, { x: 68, y: 48 }, { x: 70, y: 86 }]],
+  i: [[{ x: 50, y: 36 }, { x: 50, y: 86 }], [{ x: 50, y: 14 }, { x: 50, y: 18 }]],
+  j: [[{ x: 58, y: 36 }, { x: 58, y: 80 }, { x: 44, y: 92 }, { x: 28, y: 84 }], [{ x: 58, y: 14 }, { x: 58, y: 18 }]],
+  k: [[{ x: 30, y: 12 }, { x: 30, y: 86 }], [{ x: 68, y: 40 }, { x: 30, y: 64 }, { x: 72, y: 86 }]],
+  l: [[{ x: 50, y: 12 }, { x: 50, y: 86 }]],
+  m: [[{ x: 18, y: 38 }, { x: 18, y: 86 }], [{ x: 18, y: 52 }, { x: 34, y: 38 }, { x: 50, y: 50 }, { x: 50, y: 86 }], [{ x: 50, y: 52 }, { x: 66, y: 38 }, { x: 82, y: 50 }, { x: 82, y: 86 }]],
+  n: [[{ x: 28, y: 38 }, { x: 28, y: 86 }], [{ x: 28, y: 52 }, { x: 50, y: 38 }, { x: 72, y: 50 }, { x: 72, y: 86 }]],
+  o: [[{ x: 50, y: 36 }, { x: 26, y: 50 }, { x: 26, y: 74 }, { x: 50, y: 86 }, { x: 74, y: 74 }, { x: 74, y: 50 }, { x: 50, y: 36 }]],
+  p: [[{ x: 30, y: 34 }, { x: 30, y: 94 }], [{ x: 30, y: 44 }, { x: 52, y: 34 }, { x: 74, y: 46 }, { x: 74, y: 66 }, { x: 52, y: 76 }, { x: 30, y: 66 }]],
+  r: [[{ x: 34, y: 38 }, { x: 34, y: 86 }], [{ x: 34, y: 52 }, { x: 52, y: 38 }, { x: 70, y: 42 }]],
+  s: [[{ x: 68, y: 44 }, { x: 50, y: 36 }, { x: 30, y: 46 }, { x: 36, y: 58 }, { x: 66, y: 66 }, { x: 70, y: 78 }, { x: 50, y: 86 }, { x: 28, y: 80 }]],
+  t: [[{ x: 46, y: 16 }, { x: 46, y: 78 }, { x: 58, y: 86 }, { x: 70, y: 82 }], [{ x: 28, y: 40 }, { x: 66, y: 40 }]],
+  u: [[{ x: 28, y: 38 }, { x: 28, y: 74 }, { x: 46, y: 86 }, { x: 64, y: 80 }, { x: 72, y: 68 }], [{ x: 72, y: 38 }, { x: 72, y: 86 }]],
+  v: [[{ x: 26, y: 38 }, { x: 50, y: 86 }, { x: 74, y: 38 }]],
+  w: [[{ x: 16, y: 38 }, { x: 32, y: 86 }, { x: 50, y: 54 }, { x: 68, y: 86 }, { x: 84, y: 38 }]],
+  y: [[{ x: 28, y: 36 }, { x: 50, y: 72 }], [{ x: 72, y: 36 }, { x: 40, y: 94 }]],
+  ä: [[{ x: 68, y: 44 }, { x: 50, y: 36 }, { x: 28, y: 46 }, { x: 26, y: 68 }, { x: 46, y: 86 }, { x: 68, y: 74 }], [{ x: 70, y: 36 }, { x: 70, y: 86 }], [{ x: 36, y: 14 }, { x: 38, y: 18 }], [{ x: 62, y: 14 }, { x: 64, y: 18 }]],
+  ö: [[{ x: 50, y: 36 }, { x: 26, y: 50 }, { x: 26, y: 74 }, { x: 50, y: 86 }, { x: 74, y: 74 }, { x: 74, y: 50 }, { x: 50, y: 36 }], [{ x: 36, y: 14 }, { x: 38, y: 18 }], [{ x: 62, y: 14 }, { x: 64, y: 18 }]],
 };
 
 function dist(a: Point, b: Point): number {
@@ -102,11 +129,6 @@ function getNormTransform(pts: Point[]): (p: Point) => Point {
   });
 }
 
-function normalizePoints(pts: Point[]): Point[] {
-  const transform = getNormTransform(pts);
-  return pts.map(transform);
-}
-
 export interface EvaluationResult {
   passed: boolean;
   coverage: number;
@@ -128,8 +150,9 @@ export function evaluateGlyphDrawing(
   drawnStrokes: Stroke[],
   freehand: boolean
 ): EvaluationResult {
-  const upperGlyph = glyph.toUpperCase();
-  const template = GLYPH_TEMPLATES[upperGlyph];
+  const exactTemplate = GLYPH_TEMPLATES[glyph];
+  const resolvedGlyph = exactTemplate ? glyph : glyph.toUpperCase();
+  const template = exactTemplate ?? GLYPH_TEMPLATES[glyph.toUpperCase()];
   if (!template) {
     return { passed: true, coverage: 1, precision: 1, tooShort: false, tooMessy: false };
   }
@@ -150,7 +173,8 @@ export function evaluateGlyphDrawing(
   const rawTplPts = sampleStrokes(template, 4);
   const rawDrawnPts = sampleStrokes(drawnStrokes, 4);
 
-  const tplPts = freehand ? normalizePoints(rawTplPts) : rawTplPts;
+  const tplTransform = freehand ? getNormTransform(rawTplPts) : (p: Point) => p;
+  const tplPts = rawTplPts.map(tplTransform);
   const drawnTransform = freehand ? getNormTransform(rawDrawnPts) : (p: Point) => p;
   const drawnPts = rawDrawnPts.map(drawnTransform);
 
@@ -181,11 +205,21 @@ export function evaluateGlyphDrawing(
   }
   const precision = accurate / Math.max(1, drawnPts.length);
 
-  // Ä and Ö require explicit upper dot strokes covering the y < 24 dot region
-  // so drawing plain A or O without dots never passes!
+  // Ä, Ö, ä, ö, i, and j require explicit upper dot strokes covering the y < 28 dot region
+  // so drawing plain A, O, a, o, or dotless i/j never passes!
   let hasRequiredDots = true;
-  if (upperGlyph === 'Ä' || upperGlyph === 'Ö') {
-    const tplDotPts = tplPts.filter((p) => p.y < 24);
+  if (
+    resolvedGlyph === 'Ä' ||
+    resolvedGlyph === 'Ö' ||
+    resolvedGlyph === 'ä' ||
+    resolvedGlyph === 'ö' ||
+    resolvedGlyph === 'i' ||
+    resolvedGlyph === 'j'
+  ) {
+    const tplDotStrokes = template.filter(
+      (stroke) => stroke.length > 0 && stroke.every((p) => p.y < 28)
+    );
+    const tplDotPts = sampleStrokes(tplDotStrokes, 4).map(tplTransform);
     const upperDotStrokes = drawnStrokes.filter((stroke) => {
       if (stroke.length === 0) return false;
       const mapped = stroke.map(drawnTransform);
@@ -195,7 +229,7 @@ export function evaluateGlyphDrawing(
         if (p.y < minY) minY = p.y;
         if (p.y > maxY) maxY = p.y;
       }
-      return minY < 24 && maxY < 34;
+      return minY < 28 && maxY < 38;
     });
 
     const upperDotPts = sampleStrokes(upperDotStrokes, 4).map(drawnTransform);

@@ -16,6 +16,12 @@ import {
 } from '../engine/scheduler';
 import type { Challenge, DiagnosticState, Domain, LearnerProfile } from '../engine/types';
 import {
+  PhonemeStretchView,
+  SentenceDecodeView,
+  SyllableDrumView,
+  SyllableSliceView,
+} from './manipulatives/LiteracyToys';
+import {
   ArrayBuilderView,
   BalanceScaleView,
   CompareView,
@@ -27,6 +33,7 @@ import {
   type SolveMeta,
   TenFrameView,
 } from './manipulatives/MathManipulatives';
+import { DivisionDealerView, SkipJumpView } from './manipulatives/MathToys';
 import {
   ChoiceView,
   MorphemeSnapView,
@@ -281,6 +288,62 @@ export const DiagnosticView: React.FC<DiagnosticViewProps> = ({
                 challenge={challenge}
                 soundEnabled={profile.soundEnabled}
                 voiceEnabled={profile.voiceEnabled}
+                locked={false}
+                onSolve={handleSolve}
+              />
+            )}
+            {challenge.kind === 'phoneme-stretch' && (
+              <PhonemeStretchView
+                challenge={challenge}
+                soundEnabled={profile.soundEnabled}
+                voiceEnabled={profile.voiceEnabled}
+                locked={false}
+                onSolve={handleSolve}
+              />
+            )}
+            {challenge.kind === 'syllable-drum' && (
+              <SyllableDrumView
+                challenge={challenge}
+                soundEnabled={profile.soundEnabled}
+                voiceEnabled={profile.voiceEnabled}
+                locked={false}
+                onSolve={handleSolve}
+              />
+            )}
+            {challenge.kind === 'syllable-slice' && (
+              <SyllableSliceView
+                challenge={challenge}
+                soundEnabled={profile.soundEnabled}
+                voiceEnabled={profile.voiceEnabled}
+                locked={false}
+                onSolve={handleSolve}
+              />
+            )}
+            {challenge.kind === 'sentence-decode' && (
+              <SentenceDecodeView
+                challenge={challenge}
+                soundEnabled={profile.soundEnabled}
+                voiceEnabled={profile.voiceEnabled}
+                locked={false}
+                onSolve={handleSolve}
+              />
+            )}
+            {challenge.kind === 'division-dealer' && (
+              <DivisionDealerView
+                challenge={challenge}
+                soundEnabled={profile.soundEnabled}
+                voiceEnabled={profile.voiceEnabled}
+                scaffoldLevel={1}
+                locked={false}
+                onSolve={handleSolve}
+              />
+            )}
+            {challenge.kind === 'skip-jump' && (
+              <SkipJumpView
+                challenge={challenge}
+                soundEnabled={profile.soundEnabled}
+                voiceEnabled={profile.voiceEnabled}
+                scaffoldLevel={1}
                 locked={false}
                 onSolve={handleSolve}
               />

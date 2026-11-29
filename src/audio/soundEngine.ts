@@ -230,6 +230,127 @@ export function playSparkle(enabled = true) {
   });
 }
 
+/**
+ * Warm low-mid percussive tom/drum thump for syllable drumming.
+ */
+export function playDrum(enabled = true, beatIndex = 0): void {
+  if (!enabled) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  const now = ctx.currentTime;
+  const pitchOffsets = [0, 14, 28, 18];
+  const offset = pitchOffsets[Math.abs(beatIndex) % pitchOffsets.length];
+
+  // Warm resonant drum body
+  const bodyOsc = ctx.createOscillator();
+  const bodyGain = ctx.createGain();
+  bodyOsc.type = 'sine';
+  bodyOsc.frequency.setValueAtTime(165 + offset, now);
+  bodyOsc.frequency.exponentialRampToValueAtTime(78 + offset * 0.45, now + 0.13);
+
+  bodyGain.gain.setValueAtTime(0.0001, now);
+  bodyGain.gain.exponentialRampToValueAtTime(0.18, now + 0.008);
+  bodyGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.17);
+
+  bodyOsc.connect(bodyGain);
+  bodyGain.connect(ctx.destination);
+  bodyOsc.start(now);
+  bodyOsc.stop(now + 0.19);
+
+  // Soft wooden rim/skin attack
+  const skinOsc = ctx.createOscillator();
+  const skinGain = ctx.createGain();
+  skinOsc.type = 'triangle';
+  skinOsc.frequency.setValueAtTime(320 + offset * 1.4, now);
+  skinOsc.frequency.exponentialRampToValueAtTime(150 + offset * 0.6, now + 0.04);
+
+  skinGain.gain.setValueAtTime(0.0001, now);
+  skinGain.gain.exponentialRampToValueAtTime(0.06, now + 0.004);
+  skinGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.048);
+
+  skinOsc.connect(skinGain);
+  skinGain.connect(ctx.destination);
+  skinOsc.start(now);
+  skinOsc.stop(now + 0.06);
+}
+
+/**
+ * Crisp, gentle snip/chime for syllable slicing & laser array splits.
+ */
+export function playSlice(enabled = true): void {
+  if (!enabled) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  const now = ctx.currentTime;
+
+  // Quick delicate upward snip
+  const snipOsc = ctx.createOscillator();
+  const snipGain = ctx.createGain();
+  snipOsc.type = 'triangle';
+  snipOsc.frequency.setValueAtTime(840, now);
+  snipOsc.frequency.exponentialRampToValueAtTime(1420, now + 0.055);
+
+  snipGain.gain.setValueAtTime(0.0001, now);
+  snipGain.gain.exponentialRampToValueAtTime(0.075, now + 0.006);
+  snipGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.065);
+
+  snipOsc.connect(snipGain);
+  snipGain.connect(ctx.destination);
+  snipOsc.start(now);
+  snipOsc.stop(now + 0.08);
+
+  // Soft crystal tail chime
+  playTone(1318.51, 0.14, 0.025, 0.055, 'sine');
+}
+
+/**
+ * Magical rising triad shimmer when 10 gold cubes bundle into a 10-rod.
+ */
+export function playBundleChime(enabled = true): void {
+  if (!enabled) return;
+  const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51];
+  notes.forEach((freq, i) => {
+    const start = i * 0.055;
+    playTone(freq, 0.32, start, 0.085 - i * 0.007, 'sine');
+    playTone(freq * 1.5, 0.18, start + 0.01, 0.024, 'triangle');
+  });
+}
+
+/**
+ * Playful rising boing/marimba hop for frog/rocket skip-jump.
+ */
+export function playHop(enabled = true, hopIndex = 0): void {
+  if (!enabled) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  const scale = [293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25, 783.99];
+  const baseFreq = scale[Math.abs(hopIndex) % scale.length];
+  const now = ctx.currentTime;
+
+  // Bouncy upward spring pitch envelope
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(baseFreq * 0.78, now);
+  osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.16, now + 0.065);
+  osc.frequency.exponentialRampToValueAtTime(baseFreq, now + 0.14);
+
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.exponentialRampToValueAtTime(0.12, now + 0.012);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.17);
+
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(now);
+  osc.stop(now + 0.19);
+
+  // Subtle marimba woody pop overtone
+  playTone(baseFreq * 2, 0.075, 0.005, 0.035, 'triangle');
+}
+
 export function stopSpeaking() {
   speechGeneration++;
   if (activeAbort) {

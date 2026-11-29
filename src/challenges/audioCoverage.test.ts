@@ -63,9 +63,15 @@ describe('100% Finnish Offline Audio Coverage, Grammar & Writing Audit', () => {
           spokenFields.push(ch.speakWord);
           for (const t of ch.bankTiles) spokenFields.push(t.phonemeSpeak);
         } else if (ch.kind === 'writing') {
-          spokenFields.push(ch.speakAudio, ch.contextWord);
+          spokenFields.push(ch.speakAudio, ch.contextWord, ch.targetWord?.toLowerCase());
         } else if (ch.kind === 'morpheme-snap') {
           spokenFields.push(ch.resultingWord);
+        } else if (ch.kind === 'phoneme-stretch') {
+          spokenFields.push(ch.targetWord, ...Object.keys(ch.wordMeanings));
+        } else if (ch.kind === 'syllable-drum' || ch.kind === 'syllable-slice') {
+          spokenFields.push(ch.word, ...ch.syllables);
+        } else if (ch.kind === 'sentence-decode') {
+          spokenFields.push(ch.fullSentence, ...ch.words.map((w) => w.toLowerCase()));
         }
 
         for (const text of spokenFields) {
@@ -84,7 +90,21 @@ describe('100% Finnish Offline Audio Coverage, Grammar & Writing Audit', () => {
           expect(ch.trayRods.length).toBeGreaterThanOrEqual(3);
         }
         if (ch.kind === 'writing') {
-          expect(GLYPH_TEMPLATES[ch.targetGlyph.toUpperCase()]).toBeDefined();
+          const glyphs = ch.targetWord
+            ? Array.from(ch.caseMode === 'lower' ? ch.targetWord.toLowerCase() : ch.targetWord.toUpperCase())
+            : [ch.caseMode === 'lower' ? ch.targetGlyph.toLowerCase() : ch.targetGlyph.toUpperCase()];
+          for (const g of glyphs) {
+            expect(GLYPH_TEMPLATES[g], `Missing glyph template for "${g}"`).toBeDefined();
+          }
+        }
+        if (ch.kind === 'division-dealer') {
+          expect(ch.dividend).toBe(ch.divisor * ch.quotient);
+          expect(ch.dividend).toBeLessThanOrEqual(30);
+        }
+        if (ch.kind === 'skip-jump') {
+          expect(ch.sequence.length).toBe(5);
+          expect(ch.sequence[ch.missingIndex]).toBe(ch.answer);
+          expect(ch.choices).toContain(ch.answer);
         }
       }
     }
@@ -118,6 +138,18 @@ describe('100% Finnish Offline Audio Coverage, Grammar & Writing Audit', () => {
       })),
     ];
     expect(evaluateGlyphDrawing('A', scribble, false).passed).toBe(false);
+
+    // Every Finnish lowercase glyph template (a–ö) exists and passes both guided & freehand!
+    const finnishLowercase = [
+      'a', 'i', 'o', 'u', 'e', 's', 'n', 't', 'l', 'm', 'k', 'p', 'r',
+      'v', 'h', 'j', 'ä', 'ö', 'y', 'd', 'g', 'b', 'f', 'c', 'w',
+    ];
+    for (const ch of finnishLowercase) {
+      const tpl = GLYPH_TEMPLATES[ch];
+      expect(tpl, `Missing lowercase glyph template for "${ch}"`).toBeDefined();
+      expect(evaluateGlyphDrawing(ch, tpl, false).passed, `Guided failed for "${ch}"`).toBe(true);
+      expect(evaluateGlyphDrawing(ch, tpl, true).passed, `Freehand failed for "${ch}"`).toBe(true);
+    }
   });
 
   it('enforces anti-repeat keys, confusion contrast targeting, and multiplication visual arrays', () => {

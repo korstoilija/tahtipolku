@@ -3,6 +3,8 @@ import { getAllAncestors, getAncestorWeights, SKILL_MAP, SKILLS } from './curric
 import {
   computeRetrievability,
   createLearnerProfile,
+  getRecommendedDifficulty,
+  getRecommendedScaffoldLevel,
   getSkillStatus,
   isSkillDue,
   isSkillMastered,
@@ -455,5 +457,175 @@ describe('Continuous Flow Engine & Adaptive Diagnostic', () => {
     const unpinnedMath = getChildFrontierStones(profile, 'math', now, 3);
     expect(unpinnedMath[0].isPinned).toBe(false);
     expect(SKILL_MAP[unpinnedMath[0].skillId].domain).toBe('math');
+  });
+
+  it('rotates Phase 2 modalities for missing-addend, sentence-decode, and word-writing skills', () => {
+    const now = 1_700_000_000_000;
+    const profile = createLearnerProfile('Phase2Kid', '🦊', now);
+
+    const nextMod = (skillId: string, recentModalities: Array<'recognize' | 'write' | 'blend' | 'build' | 'manipulate'>) =>
+      pickNextFlowItem(
+        profile,
+        {
+          domainFilter: SKILL_MAP[skillId].domain,
+          focusSkillId: skillId,
+          stepIndex: 0,
+          recentSkillIds: [],
+          recentModalities,
+          pendingRemediationSkillId: null,
+        },
+        now
+      ).item.preferredModality;
+
+    // m-missing-addend alternates 'build' <-> 'recognize'
+    expect(nextMod('m-missing-addend', [])).toBe('build');
+    expect(nextMod('m-missing-addend', ['build'])).toBe('recognize');
+    expect(nextMod('m-missing-addend', ['recognize'])).toBe('build');
+
+    // r-vowel-teams & r-r-controlled rotate blend -> build -> recognize
+    for (const id of ['r-vowel-teams', 'r-r-controlled']) {
+      expect(nextMod(id, [])).toBe('blend');
+      expect(nextMod(id, ['blend'])).toBe('build');
+      expect(nextMod(id, ['build'])).toBe('recognize');
+      expect(nextMod(id, ['recognize'])).toBe('blend');
+    }
+
+    // r-compounds alternates 'build' <-> 'recognize'
+    expect(nextMod('r-compounds', [])).toBe('build');
+    expect(nextMod('r-compounds', ['build'])).toBe('recognize');
+
+    // r-cvc-spell and r-magic-e invite 'write'
+    expect(nextMod('r-cvc-spell', ['build'])).toBe('write');
+    expect(nextMod('r-magic-e', [])).toBe('blend');
+    expect(nextMod('r-magic-e', ['blend'])).toBe('build');
+    expect(nextMod('r-magic-e', ['build'])).toBe('write');
+  });
+
+  it('rapidly escalates difficulty (1->2->3), fades scaffolding (2->1->0), and restores scaffold 2 on mistake', () => {
+    const now = 1_700_000_000_000;
+    let profile = createLearnerProfile('EscalatorKid', '🦊', now);
+    const skillId = 'm-place-value'; // Tier 3 skill (fast-track threshold = 3)
+
+    // Initial state: difficulty 1, scaffold 2
+    expect(getRecommendedDifficulty(profile.skills[skillId])).toBe(1);
+    expect(getRecommendedScaffoldLevel(profile.skills[skillId])).toBe(2);
+
+    // After 1 clean solve (streak = 1): difficulty -> 2, scaffold -> 1
+    profile = recordAttempt(
+      profile,
+      skillId,
+      { correct: true, responseMs: 4200, scaffoldLevel: 2, modality: 'build' },
+      now
+    ).profile;
+    expect(profile.skills[skillId].streak).toBe(1);
+    expect(getRecommendedDifficulty(profile.skills[skillId])).toBe(2);
+    expect(getRecommendedScaffoldLevel(profile.skills[skillId])).toBe(1);
+
+    // After 2 clean solves (streak = 2): difficulty -> 3, scaffold -> 0 (no crutches!)
+    profile = recordAttempt(
+      profile,
+      skillId,
+      { correct: true, responseMs: 3900, scaffoldLevel: 1, modality: 'build' },
+      now + 5000
+    ).profile;
+    expect(profile.skills[skillId].streak).toBe(2);
+    expect(getRecommendedDifficulty(profile.skills[skillId])).toBe(3);
+    expect(getRecommendedScaffoldLevel(profile.skills[skillId])).toBe(0);
+
+    // After a mistake (streak -> 0): calmly restores scaffoldLevel = 2!
+    profile = recordAttempt(
+      profile,
+      skillId,
+      { correct: true, responseMs: 5000, scaffoldLevel: 0, mistakesBeforeSolve: 1, modality: 'build' },
+      now + 10000
+    ).profile;
+    expect(profile.skills[skillId].streak).toBe(0);
+    expect(getRecommendedScaffoldLevel(profile.skills[skillId])).toBe(2);
+  });
+
+  it('fast-tracks Tier 1-2 skills on 2 effortless first-try solves even with scaffoldLevel 2 on attempt 1', () => {
+    const now = 1_700_000_000_000;
+    let profile = createLearnerProfile('QuickKid', '🚀', now);
+
+    const r1 = recordAttempt(
+      profile,
+      'm-make-5',
+      { correct: true, responseMs: 550, scaffoldLevel: 2, modality: 'manipulate' },
+      now
+    );
+    expect(r1.profile.skills['m-make-5'].effortlessStreak).toBe(1);
+    expect(r1.newlyMastered).toBe(false);
+    profile = r1.profile;
+
+    const r2 = recordAttempt(
+      profile,
+      'm-make-5',
+      { correct: true, responseMs: 600, scaffoldLevel: 1, modality: 'build' },
+      now + 3000
+    );
+    expect(r2.profile.skills['m-make-5'].effortlessStreak).toBe(2);
+    expect(r2.fastTracked).toBe(true);
+    expect(r2.newlyMastered).toBe(true);
+  });
+
+  it('escalates current skill on 2 clean solves and injects a next-tier stretch challenge on every 3rd clean solve', () => {
+    const now = 1_700_000_000_000;
+    const profile = createLearnerProfile('StretchKid', '🌟', now);
+
+    // 2 consecutive clean solves -> pushes current skill straight to difficulty 3, scaffold 0, generative modality ('write')
+    const escalated = pickNextFlowItem(
+      profile,
+      {
+        domainFilter: 'math',
+        focusSkillId: 'm-subitize',
+        stepIndex: 1,
+        recentSkillIds: ['m-subitize'],
+        recentModalities: ['recognize'],
+        pendingRemediationSkillId: null,
+        consecutiveCleanSolves: 2,
+      },
+      now
+    );
+    expect(escalated.item.role).toBe('target');
+    expect(escalated.item.difficulty).toBe(3);
+    expect(escalated.item.scaffoldLevel).toBe(0);
+    expect(escalated.item.preferredModality).toBe('write');
+
+    // 3 consecutive clean solves at stepIndex 2 (2 % 3 === 2) -> injects Stretch Frontier Challenge 1 tier ahead!
+    const stretch = pickNextFlowItem(
+      profile,
+      {
+        domainFilter: 'math',
+        focusSkillId: 'm-subitize', // Tier 1
+        stepIndex: 2,
+        recentSkillIds: ['m-subitize', 'm-subitize'],
+        recentModalities: ['recognize', 'write'],
+        pendingRemediationSkillId: null,
+        consecutiveCleanSolves: 3,
+      },
+      now + 4000
+    );
+    expect(stretch.item.role).toBe('stretch');
+    expect(SKILL_MAP[stretch.item.skillId].tier).toBe(2);
+    expect(stretch.item.difficulty).toBe(2);
+    expect(stretch.item.scaffoldLevel).toBe(1);
+
+    // After resetting consecutiveCleanSolves = 0 (mistake), drops smoothly back to supportive scaffolding
+    const fallback = pickNextFlowItem(
+      profile,
+      {
+        domainFilter: 'math',
+        focusSkillId: 'm-subitize',
+        stepIndex: 3,
+        recentSkillIds: ['m-subitize'],
+        recentModalities: ['write'],
+        pendingRemediationSkillId: null,
+        consecutiveCleanSolves: 0,
+      },
+      now + 8000
+    );
+    expect(fallback.item.role).toBe('target');
+    expect(fallback.item.scaffoldLevel).toBe(2);
+    expect(fallback.item.difficulty).toBe(1);
   });
 });

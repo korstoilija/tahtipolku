@@ -64,17 +64,337 @@ export const FI_FIRST_SOUNDS = [
   { letter: 'l', cueWord: 'lumi', cueEmoji: '❄️', match: { word: 'lintu', emoji: '🐦' }, distractors: [{ word: 'kukka', emoji: '🌸' }, { word: 'muna', emoji: '🥚' }, { word: 'auto', emoji: '🚗' }] },
 ];
 
-export const FI_SYLLABLES = [
-  { word: 'puu', emoji: '🌳', beats: 1 },
-  { word: 'kuu', emoji: '🌙', beats: 1 },
-  { word: 'talo', emoji: '🏠', beats: 2 },
-  { word: 'kissa', emoji: '🐱', beats: 2 },
-  { word: 'kala', emoji: '🐟', beats: 2 },
-  { word: 'aurinko', emoji: '☀️', beats: 3 },
-  { word: 'perhonen', emoji: '🦋', beats: 3 },
-  { word: 'mansikka', emoji: '🍓', beats: 3 },
-  { word: 'banaani', emoji: '🍌', beats: 3 },
-  { word: 'dinosaurus', emoji: '🦕', beats: 4 },
+export const FI_SYLLABLES: Array<{
+  word: string;
+  emoji: string;
+  syllables: string[];
+  beats: number;
+}> = [
+  { word: 'puu', emoji: '🌳', syllables: ['puu'], beats: 1 },
+  { word: 'kuu', emoji: '🌙', syllables: ['kuu'], beats: 1 },
+  { word: 'talo', emoji: '🏠', syllables: ['ta', 'lo'], beats: 2 },
+  { word: 'kissa', emoji: '🐱', syllables: ['kis', 'sa'], beats: 2 },
+  { word: 'kala', emoji: '🐟', syllables: ['ka', 'la'], beats: 2 },
+  { word: 'aurinko', emoji: '☀️', syllables: ['au', 'rin', 'ko'], beats: 3 },
+  { word: 'perhonen', emoji: '🦋', syllables: ['per', 'ho', 'nen'], beats: 3 },
+  { word: 'mansikka', emoji: '🍓', syllables: ['man', 'sik', 'ka'], beats: 3 },
+  { word: 'banaani', emoji: '🍌', syllables: ['ba', 'naa', 'ni'], beats: 3 },
+  { word: 'dinosaurus', emoji: '🦕', syllables: ['di', 'no', 'sau', 'rus'], beats: 4 },
+];
+
+export const SYLLABLE_SLICE_ITEMS: Array<{
+  word: string;
+  emoji: string;
+  syllables: string[];
+}> = [
+  { word: 'kissa', emoji: '🐱', syllables: ['kis', 'sa'] },
+  { word: 'talo', emoji: '🏠', syllables: ['ta', 'lo'] },
+  { word: 'aurinko', emoji: '☀️', syllables: ['au', 'rin', 'ko'] },
+  { word: 'mansikka', emoji: '🍓', syllables: ['man', 'sik', 'ka'] },
+  { word: 'koira', emoji: '🐶', syllables: ['koi', 'ra'] },
+  { word: 'perhonen', emoji: '🦋', syllables: ['per', 'ho', 'nen'] },
+  { word: 'banaani', emoji: '🍌', syllables: ['ba', 'naa', 'ni'] },
+  { word: 'pallo', emoji: '⚽', syllables: ['pal', 'lo'] },
+  { word: 'kukka', emoji: '🌸', syllables: ['kuk', 'ka'] },
+  { word: 'lintu', emoji: '🐦', syllables: ['lin', 'tu'] },
+];
+
+export interface PhonemeStretchSpec {
+  targetWord: string;
+  targetEmoji: string;
+  slots: Array<{ base: string; stretched: string; canStretch: boolean; targetStretched: boolean }>;
+  wordMeanings: Record<string, string>;
+}
+
+// 10 authentic Finnish phonemic quantity contrast sets (short vs long vowel & consonant!)
+export const PHONEME_STRETCH_ITEMS: PhonemeStretchSpec[] = [
+  {
+    targetWord: 'tuli',
+    targetEmoji: '🔥',
+    slots: [
+      { base: 't', stretched: 't', canStretch: false, targetStretched: false },
+      { base: 'u', stretched: 'uu', canStretch: true, targetStretched: false },
+      { base: 'l', stretched: 'll', canStretch: true, targetStretched: false },
+      { base: 'i', stretched: 'i', canStretch: false, targetStretched: false },
+    ],
+    wordMeanings: { tuli: '🔥', tuuli: '💨', tulli: '🏛️' },
+  },
+  {
+    targetWord: 'tuuli',
+    targetEmoji: '💨',
+    slots: [
+      { base: 't', stretched: 't', canStretch: false, targetStretched: false },
+      { base: 'u', stretched: 'uu', canStretch: true, targetStretched: true },
+      { base: 'l', stretched: 'll', canStretch: true, targetStretched: false },
+      { base: 'i', stretched: 'i', canStretch: false, targetStretched: false },
+    ],
+    wordMeanings: { tuli: '🔥', tuuli: '💨', tulli: '🏛️' },
+  },
+  {
+    targetWord: 'mato',
+    targetEmoji: '🪱',
+    slots: [
+      { base: 'm', stretched: 'm', canStretch: false, targetStretched: false },
+      { base: 'a', stretched: 'a', canStretch: false, targetStretched: false },
+      { base: 't', stretched: 'tt', canStretch: true, targetStretched: false },
+      { base: 'o', stretched: 'o', canStretch: false, targetStretched: false },
+    ],
+    wordMeanings: { mato: '🪱', matto: '🧶' },
+  },
+  {
+    targetWord: 'matto',
+    targetEmoji: '🧶',
+    slots: [
+      { base: 'm', stretched: 'm', canStretch: false, targetStretched: false },
+      { base: 'a', stretched: 'a', canStretch: false, targetStretched: false },
+      { base: 't', stretched: 'tt', canStretch: true, targetStretched: true },
+      { base: 'o', stretched: 'o', canStretch: false, targetStretched: false },
+    ],
+    wordMeanings: { mato: '🪱', matto: '🧶' },
+  },
+  {
+    targetWord: 'kukka',
+    targetEmoji: '🌸',
+    slots: [
+      { base: 'k', stretched: 'k', canStretch: false, targetStretched: false },
+      { base: 'u', stretched: 'u', canStretch: false, targetStretched: false },
+      { base: 'k', stretched: 'kk', canStretch: true, targetStretched: true },
+      { base: 'a', stretched: 'a', canStretch: false, targetStretched: false },
+    ],
+    wordMeanings: { kuka: '❓', kukka: '🌸' },
+  },
+  {
+    targetWord: 'sika',
+    targetEmoji: '🐷',
+    slots: [
+      { base: 's', stretched: 's', canStretch: false, targetStretched: false },
+      { base: 'i', stretched: 'ii', canStretch: true, targetStretched: false },
+      { base: 'k', stretched: 'k', canStretch: false, targetStretched: false },
+      { base: 'a', stretched: 'a', canStretch: false, targetStretched: false },
+    ],
+    wordMeanings: { sika: '🐷', siika: '🐟' },
+  },
+  {
+    targetWord: 'siika',
+    targetEmoji: '🐟',
+    slots: [
+      { base: 's', stretched: 's', canStretch: false, targetStretched: false },
+      { base: 'i', stretched: 'ii', canStretch: true, targetStretched: true },
+      { base: 'k', stretched: 'k', canStretch: false, targetStretched: false },
+      { base: 'a', stretched: 'a', canStretch: false, targetStretched: false },
+    ],
+    wordMeanings: { sika: '🐷', siika: '🐟' },
+  },
+  {
+    targetWord: 'kissa',
+    targetEmoji: '🐱',
+    slots: [
+      { base: 'k', stretched: 'k', canStretch: false, targetStretched: false },
+      { base: 'i', stretched: 'i', canStretch: false, targetStretched: false },
+      { base: 's', stretched: 'ss', canStretch: true, targetStretched: true },
+      { base: 'a', stretched: 'a', canStretch: false, targetStretched: false },
+    ],
+    wordMeanings: { kisa: '🏁', kissa: '🐱' },
+  },
+  {
+    targetWord: 'pallo',
+    targetEmoji: '⚽',
+    slots: [
+      { base: 'p', stretched: 'p', canStretch: false, targetStretched: false },
+      { base: 'a', stretched: 'a', canStretch: false, targetStretched: false },
+      { base: 'l', stretched: 'll', canStretch: true, targetStretched: true },
+      { base: 'o', stretched: 'o', canStretch: false, targetStretched: false },
+    ],
+    wordMeanings: { palo: '🔥', pallo: '⚽' },
+  },
+  {
+    targetWord: 'takka',
+    targetEmoji: '🪵',
+    slots: [
+      { base: 't', stretched: 't', canStretch: false, targetStretched: false },
+      { base: 'a', stretched: 'aa', canStretch: true, targetStretched: false },
+      { base: 'k', stretched: 'kk', canStretch: true, targetStretched: true },
+      { base: 'a', stretched: 'a', canStretch: false, targetStretched: false },
+    ],
+    wordMeanings: { taka: '⬅️', takka: '🪵', taakka: '🎒' },
+  },
+  {
+    targetWord: 'katto',
+    targetEmoji: '🏠',
+    slots: [
+      { base: 'k', stretched: 'k', canStretch: false, targetStretched: false },
+      { base: 'a', stretched: 'aa', canStretch: true, targetStretched: false },
+      { base: 't', stretched: 'tt', canStretch: true, targetStretched: true },
+      { base: 'o', stretched: 'o', canStretch: false, targetStretched: false },
+    ],
+    wordMeanings: { kato: '🫥', katto: '🏠', kaato: '🎳' },
+  },
+  {
+    targetWord: 'sataa',
+    targetEmoji: '🌧️',
+    slots: [
+      { base: 's', stretched: 's', canStretch: false, targetStretched: false },
+      { base: 'a', stretched: 'a', canStretch: false, targetStretched: false },
+      { base: 't', stretched: 't', canStretch: false, targetStretched: false },
+      { base: 'a', stretched: 'aa', canStretch: true, targetStretched: true },
+    ],
+    wordMeanings: { sata: '💯', sataa: '🌧️' },
+  },
+  {
+    targetWord: 'muta',
+    targetEmoji: '🟤',
+    slots: [
+      { base: 'm', stretched: 'm', canStretch: false, targetStretched: false },
+      { base: 'u', stretched: 'uu', canStretch: true, targetStretched: false },
+      { base: 't', stretched: 'tt', canStretch: true, targetStretched: false },
+      { base: 'a', stretched: 'a', canStretch: false, targetStretched: false },
+    ],
+    wordMeanings: { muta: '🟤', mutta: '☝️', muuta: '📦' },
+  },
+];
+
+export interface DecodableSentenceSpec {
+  id: string;
+  skillGroup: 'r-vowel-teams' | 'r-r-controlled' | 'r-compounds';
+  words: string[];
+  fullSentence: string;
+  answerScene: { id: string; sceneEmoji: string; label: string };
+  distractors: Array<{ id: string; sceneEmoji: string; label: string }>;
+}
+
+export const DECODABLE_SENTENCES: DecodableSentenceSpec[] = [
+  {
+    id: 'kissa-syo-kalaa',
+    skillGroup: 'r-vowel-teams',
+    words: ['Kissa', 'syö', 'kalaa'],
+    fullSentence: 'Kissa syö kalaa',
+    answerScene: { id: 'kissa-kala', sceneEmoji: '🐱🐟', label: 'Kissa syö kalaa' },
+    distractors: [
+      { id: 'koira-luu', sceneEmoji: '🐶🦴', label: 'Koira syö luuta' },
+      { id: 'kissa-uni', sceneEmoji: '🐱💤', label: 'Kissa nukkuu' },
+    ],
+  },
+  {
+    id: 'aurinko-paistaa',
+    skillGroup: 'r-vowel-teams',
+    words: ['Aurinko', 'paistaa'],
+    fullSentence: 'Aurinko paistaa',
+    answerScene: { id: 'aurinko', sceneEmoji: '☀️✨', label: 'Aurinko paistaa' },
+    distractors: [
+      { id: 'sade', sceneEmoji: '🌧️☔', label: 'Vettä sataa' },
+      { id: 'kuu', sceneEmoji: '🌙⭐', label: 'Kuu loistaa' },
+    ],
+  },
+  {
+    id: 'pieni-hiiri-syo-omenaa',
+    skillGroup: 'r-vowel-teams',
+    words: ['Pieni', 'hiiri', 'syö', 'omenaa'],
+    fullSentence: 'Pieni hiiri syö omenaa',
+    answerScene: { id: 'hiiri-omena', sceneEmoji: '🐭🍎', label: 'Pieni hiiri syö omenaa' },
+    distractors: [
+      { id: 'kissa-kala', sceneEmoji: '🐱🐟', label: 'Kissa syö kalaa' },
+      { id: 'kettu-kukka', sceneEmoji: '🦊🌸', label: 'Kettu näkee kukan' },
+    ],
+  },
+  {
+    id: 'perhonen-lentaa-kukkaan',
+    skillGroup: 'r-vowel-teams',
+    words: ['Perhonen', 'lentää', 'kukkaan'],
+    fullSentence: 'Perhonen lentää kukkaan',
+    answerScene: { id: 'perhonen-kukka', sceneEmoji: '🦋🌸', label: 'Perhonen lentää kukkaan' },
+    distractors: [
+      { id: 'otokka-lehti', sceneEmoji: '🐞🍃', label: 'Ötökkä lehdellä' },
+      { id: 'lintu-talo', sceneEmoji: '🐦🏠', label: 'Lintu talolla' },
+    ],
+  },
+  {
+    id: 'koira-juoksee',
+    skillGroup: 'r-r-controlled',
+    words: ['Koira', 'juoksee'],
+    fullSentence: 'Koira juoksee',
+    answerScene: { id: 'koira-juoksu', sceneEmoji: '🐶💨', label: 'Koira juoksee' },
+    distractors: [
+      { id: 'karhu-uni', sceneEmoji: '🐻💤', label: 'Karhu nukkuu' },
+      { id: 'kala-vesi', sceneEmoji: '🐟🌊', label: 'Kala ui' },
+    ],
+  },
+  {
+    id: 'lintu-lentaa',
+    skillGroup: 'r-r-controlled',
+    words: ['Lintu', 'lentää'],
+    fullSentence: 'Lintu lentää',
+    answerScene: { id: 'lintu-pilvi', sceneEmoji: '🐦☁️', label: 'Lintu lentää' },
+    distractors: [
+      { id: 'hiiri-omena', sceneEmoji: '🐭🍎', label: 'Hiiri syö' },
+      { id: 'sammakko', sceneEmoji: '🐸💧', label: 'Sammakko hyppää' },
+    ],
+  },
+  {
+    id: 'kettu-nakee-kukan',
+    skillGroup: 'r-r-controlled',
+    words: ['Kettu', 'näkee', 'kukan'],
+    fullSentence: 'Kettu näkee kukan',
+    answerScene: { id: 'kettu-kukka', sceneEmoji: '🦊🌸', label: 'Kettu näkee kukan' },
+    distractors: [
+      { id: 'kettu-lettu', sceneEmoji: '🦊🥞', label: 'Kettu syö letun' },
+      { id: 'perhonen', sceneEmoji: '🦋🌸', label: 'Perhonen lentää' },
+    ],
+  },
+  {
+    id: 'karhu-nukkuu-metsassa',
+    skillGroup: 'r-r-controlled',
+    words: ['Karhu', 'nukkuu', 'metsässä'],
+    fullSentence: 'Karhu nukkuu metsässä',
+    answerScene: { id: 'karhu-metsa', sceneEmoji: '🐻💤🌲', label: 'Karhu nukkuu metsässä' },
+    distractors: [
+      { id: 'koira-juoksu', sceneEmoji: '🐶💨', label: 'Koira juoksee' },
+      { id: 'lumiukko', sceneEmoji: '☃️🏡', label: 'Lumiukko pihalla' },
+    ],
+  },
+  {
+    id: 'iso-juna-menee',
+    skillGroup: 'r-compounds',
+    words: ['Iso', 'juna', 'menee'],
+    fullSentence: 'Iso juna menee',
+    answerScene: { id: 'juna', sceneEmoji: '🚂💨', label: 'Iso juna menee' },
+    distractors: [
+      { id: 'vene', sceneEmoji: '⛵🌊', label: 'Vene kelluu' },
+      { id: 'auto', sceneEmoji: '🚗🛑', label: 'Auto seisoo' },
+    ],
+  },
+  {
+    id: 'lumiukko-seisoo-pihalla',
+    skillGroup: 'r-compounds',
+    words: ['Lumiukko', 'seisoo', 'pihalla'],
+    fullSentence: 'Lumiukko seisoo pihalla',
+    answerScene: { id: 'lumiukko-piha', sceneEmoji: '☃️🏡', label: 'Lumiukko seisoo pihalla' },
+    distractors: [
+      { id: 'karhu-metsa', sceneEmoji: '🐻🌲', label: 'Karhu metsässä' },
+      { id: 'aurinko-ranta', sceneEmoji: '☀️🏖️', label: 'Aurinko rannalla' },
+    ],
+  },
+  {
+    id: 'vene-kelluu-vedessa',
+    skillGroup: 'r-compounds',
+    words: ['Vene', 'kelluu', 'vedessä'],
+    fullSentence: 'Vene kelluu vedessä',
+    answerScene: { id: 'vene-vesi', sceneEmoji: '⛵🌊', label: 'Vene kelluu vedessä' },
+    distractors: [
+      { id: 'juna', sceneEmoji: '🚂💨', label: 'Juna menee' },
+      { id: 'lintu', sceneEmoji: '🐦☁️', label: 'Lintu lentää' },
+    ],
+  },
+  {
+    id: 'kana-munii-munan',
+    skillGroup: 'r-compounds',
+    words: ['Kana', 'munii', 'munan'],
+    fullSentence: 'Kana munii munan',
+    answerScene: { id: 'kana-muna', sceneEmoji: '🐔🥚', label: 'Kana munii munan' },
+    distractors: [
+      { id: 'sika-omena', sceneEmoji: '🐷🍎', label: 'Sika syö omenan' },
+      { id: 'kissa-maito', sceneEmoji: '🐱🥛', label: 'Kissa juo maitoa' },
+    ],
+  },
 ];
 
 interface FiWordSpec {
@@ -179,6 +499,66 @@ const SPELL_WRITE_ITEMS = [
   { glyph: 'H', word: 'hiiri', mask: '_IIRI', emoji: '🐭' },
 ];
 
+export const CVC_WORD_WRITE_ITEMS = [
+  { targetWord: 'KALA', word: 'kala', emoji: '🐟' },
+  { targetWord: 'TALO', word: 'talo', emoji: '🏠' },
+  { targetWord: 'JUNA', word: 'juna', emoji: '🚂' },
+  { targetWord: 'KISSA', word: 'kissa', emoji: '🐱' },
+  { targetWord: 'PALLO', word: 'pallo', emoji: '⚽' },
+];
+
+export const LONG_VOWEL_WORD_WRITE_ITEMS = [
+  { targetWord: 'TUULI', word: 'tuuli', emoji: '💨' },
+  { targetWord: 'UUNI', word: 'uuni', emoji: '🔥' },
+  { targetWord: 'SAARI', word: 'saari', emoji: '🏝️' },
+  { targetWord: 'HIIRI', word: 'hiiri', emoji: '🐭' },
+];
+
+function makeWordWritingChallenge(
+  skillId: string,
+  spec: { targetWord: string; word: string; emoji: string }
+): Challenge {
+  return {
+    id: uid(skillId),
+    skillId,
+    modality: 'write',
+    kind: 'writing',
+    targetGlyph: spec.targetWord[0],
+    targetWord: spec.targetWord,
+    caseMode: 'upper',
+    contextEmoji: spec.emoji,
+    contextWord: spec.word,
+    speakAudio: spec.word,
+    prompt: `Kirjoita sana ${spec.targetWord}`,
+    spokenPrompt: `Kirjoita sana ${spec.word}!`,
+    hint: `${spec.word}!`,
+    explanation: `${spec.word}!`,
+  };
+}
+
+function makeSentenceDecodeChallenge(
+  skillId: 'r-vowel-teams' | 'r-r-controlled' | 'r-compounds'
+): Challenge {
+  const matching = DECODABLE_SENTENCES.filter((s) => s.skillGroup === skillId);
+  const spec = pick(matching.length > 0 ? matching : DECODABLE_SENTENCES);
+  const choices = shuffle([spec.answerScene, ...spec.distractors]);
+
+  return {
+    id: uid(skillId),
+    skillId,
+    modality: 'recognize',
+    kind: 'sentence-decode',
+    words: spec.words,
+    fullSentence: spec.fullSentence,
+    choices,
+    answerId: spec.answerScene.id,
+    prompt: 'Lue lause ja valitse kuva!',
+    spokenPrompt: 'Lue lause ja valitse oikea kuva!',
+    hint: spec.fullSentence,
+    explanation: spec.fullSentence,
+  };
+}
+
 function makeLetterSetChallenge(
   skillId: string,
   letters: string[],
@@ -192,8 +572,26 @@ function makeLetterSetChallenge(
   const info = FI_LETTERS[target];
   const upper = target.toUpperCase();
 
-  // Karin James fMRI-backed Freehand Letter Drawing (+ Missing-Letter Orthographic Writing!)
+  // Karin James fMRI-backed Freehand Letter Drawing (+ Lowercase at difficulty 3 & Missing-Letter Orthographic Writing!)
   if (preferredModality === 'write') {
+    if (difficulty === 3) {
+      return {
+        id: uid(skillId),
+        skillId,
+        modality: 'write',
+        kind: 'writing',
+        targetGlyph: target,
+        caseMode: 'lower',
+        contextEmoji: info.emoji,
+        contextWord: info.word,
+        speakAudio: `Piirrä pieni kirjain ${upper}!`,
+        prompt: `Piirrä pieni ${target}`,
+        spokenPrompt: `Piirrä pieni kirjain ${upper}!`,
+        hint: `Kirjain ${upper}`,
+        explanation: `${info.word}!`,
+      };
+    }
+
     const missingSpec = MISSING_LETTER_WORDS[target];
     if (missingSpec && (difficulty >= 2 || Math.random() < 0.5)) {
       return {
@@ -202,6 +600,7 @@ function makeLetterSetChallenge(
         modality: 'write',
         kind: 'writing',
         targetGlyph: upper,
+        caseMode: 'upper',
         contextEmoji: missingSpec.emoji,
         contextWord: missingSpec.word,
         wordMask: missingSpec.mask,
@@ -219,6 +618,7 @@ function makeLetterSetChallenge(
       modality: 'write',
       kind: 'writing',
       targetGlyph: upper,
+      caseMode: 'upper',
       contextEmoji: info.emoji,
       contextWord: info.word,
       speakAudio: `Piirrä kirjain ${upper}!`,
@@ -381,20 +781,16 @@ export function generateReadingChallenge(
       return {
         id: uid(skillId),
         skillId,
-        modality: 'recognize',
-        kind: 'choice',
-        visualBadge: item.emoji,
-        audioWord: item.word,
-        prompt: 'Montako tavua?',
-        spokenPrompt: `Taputa sana ${item.word}. Montako tavua siinä on?`,
-        choices: [1, 2, 3, 4].map((n) => ({
-          id: String(n),
-          label: String(n),
-          emoji: '🥁'.repeat(n),
-        })),
-        answerId: String(item.beats),
+        modality: 'manipulate',
+        kind: 'syllable-drum',
+        word: item.word,
+        emoji: item.emoji,
+        syllables: item.syllables,
+        beats: item.beats,
+        prompt: 'Rumpauta tavut!',
+        spokenPrompt: `Rumpauta sana ${item.word}!`,
         hint: `${item.beats} ${item.beats === 1 ? 'tavu' : 'tavua'}!`,
-        explanation: `${item.beats} ${item.beats === 1 ? 'tavu' : 'tavua'}!`,
+        explanation: `${item.word}!`,
       };
     }
 
@@ -414,6 +810,9 @@ export function generateReadingChallenge(
 
     case 'r-cvc-spell': {
       if (preferredModality === 'write') {
+        if (difficulty >= 2) {
+          return makeWordWritingChallenge(skillId, pick(CVC_WORD_WRITE_ITEMS));
+        }
         const spec = pick(SPELL_WRITE_ITEMS);
         return {
           id: uid(skillId),
@@ -421,6 +820,7 @@ export function generateReadingChallenge(
           modality: 'write',
           kind: 'writing',
           targetGlyph: spec.glyph,
+          caseMode: 'upper',
           contextEmoji: spec.emoji,
           contextWord: spec.word,
           wordMask: spec.mask,
@@ -435,37 +835,23 @@ export function generateReadingChallenge(
     }
 
     case 'r-short-vowels': {
-      const pairs = [
-        { target: { word: 'tuli', emoji: '🔥' }, opts: ['tuli', 'tuuli', 'tulli'] },
-        { target: { word: 'tuuli', emoji: '💨' }, opts: ['tuli', 'tuuli', 'tulli'] },
-        { target: { word: 'mato', emoji: '🪱' }, opts: ['mato', 'matto', 'maata'] },
-        { target: { word: 'matto', emoji: '🧶' }, opts: ['mato', 'matto', 'maata'] },
-        { target: { word: 'kukka', emoji: '🌸' }, opts: ['kuka', 'kukka', 'kukko'] },
-        { target: { word: 'sika', emoji: '🐷' }, opts: ['sika', 'siika', 'siipi'] },
-        { target: { word: 'kissa', emoji: '🐱' }, opts: ['kisa', 'kissa', 'kassa'] },
-        { target: { word: 'pallo', emoji: '⚽' }, opts: ['palo', 'pallo', 'paalu'] },
-        { target: { word: 'takka', emoji: '🪵' }, opts: ['taka', 'takka', 'taakka'] },
-        { target: { word: 'katto', emoji: '🏠' }, opts: ['kato', 'katto', 'kaato'] },
-        { target: { word: 'sataa', emoji: '🌧️' }, opts: ['sata', 'sataa', 'saata'] },
-        { target: { word: 'muta', emoji: '🟤' }, opts: ['muta', 'mutta', 'muuta'] },
-      ];
       const matched = confusionContrast
-        ? pairs.find((p) => p.target.word === confusionContrast.expected)
+        ? PHONEME_STRETCH_ITEMS.find((p) => p.targetWord === confusionContrast.expected)
         : undefined;
-      const item = matched ?? pick(pairs);
+      const item = matched ?? pick(PHONEME_STRETCH_ITEMS);
       return {
         id: uid(skillId),
         skillId,
-        modality: 'recognize',
-        kind: 'choice',
-        visualBadge: item.target.emoji,
-        audioWord: item.target.word,
-        prompt: 'Kumpi sana?',
-        spokenPrompt: `Etsi sana ${item.target.word}!`,
-        choices: shuffle(item.opts).map((w) => ({ id: w, label: w, speakText: w })),
-        answerId: item.target.word,
-        hint: `${item.target.word}!`,
-        explanation: `${item.target.word}!`,
+        modality: 'manipulate',
+        kind: 'phoneme-stretch',
+        targetWord: item.targetWord,
+        targetEmoji: item.targetEmoji,
+        slots: item.slots,
+        wordMeanings: item.wordMeanings,
+        prompt: 'Venytä tai lyhennä!',
+        spokenPrompt: `Tee sana ${item.targetWord}!`,
+        hint: `${item.targetWord}!`,
+        explanation: `${item.targetWord}!`,
       };
     }
 
@@ -480,21 +866,33 @@ export function generateReadingChallenge(
         : makeBlendFromPool(skillId, DOUBLE_CONS_WORDS, difficulty);
 
     case 'r-magic-e':
+      if (preferredModality === 'write' && difficulty >= 2) {
+        return makeWordWritingChallenge(skillId, pick(LONG_VOWEL_WORD_WRITE_ITEMS));
+      }
       return preferredModality === 'build' || difficulty === 3
         ? makeBuildFromPool(skillId, LONG_VOWEL_WORDS, ['hii', 'tuu', 'saa', 'ri', 'li', 'ni'])
         : makeBlendFromPool(skillId, LONG_VOWEL_WORDS, difficulty);
 
     case 'r-vowel-teams':
+      if (preferredModality === 'recognize') {
+        return makeSentenceDecodeChallenge('r-vowel-teams');
+      }
       return preferredModality === 'build' || difficulty === 3
         ? makeBuildFromPool(skillId, THREE_SYLLABLE_WORDS, ['ko', 'na', 'la', 'si', 'pe'])
         : makeBlendFromPool(skillId, THREE_SYLLABLE_WORDS, difficulty);
 
     case 'r-r-controlled':
+      if (preferredModality === 'recognize') {
+        return makeSentenceDecodeChallenge('r-r-controlled');
+      }
       return preferredModality === 'build' || difficulty === 3
         ? makeBuildFromPool(skillId, CLUSTER_WORDS, ['täh', 'lin', 'kar', 'pu', 'ti', 'vi'])
         : makeBlendFromPool(skillId, CLUSTER_WORDS, difficulty);
 
     case 'r-compounds': {
+      if (preferredModality === 'recognize') {
+        return makeSentenceDecodeChallenge('r-compounds');
+      }
       const items = [
         { clue: '☃️ Lumi + ukko', speak: 'Rakenna yhdyssana lumiukko', p1: 'lumi', p2: 'ukko', o1: ['lumi', 'jää', 'sade'], o2: ['ukko', 'karhu', 'kaari'] },
         { clue: '🌈 Sateen + kaari', speak: 'Rakenna yhdyssana sateenkaari', p1: 'sateen', p2: 'kaari', o1: ['sateen', 'lumi', 'puu'], o2: ['kaari', 'tarha', 'kukka'] },
@@ -522,25 +920,17 @@ export function generateReadingChallenge(
     }
 
     case 'r-syllable-split': {
-      const items = [
-        { word: 'kissa', correct: 'kis · sa', wrongs: ['ki · ssa', 'kiss · a', 'k · issa'] },
-        { word: 'talo', correct: 'ta · lo', wrongs: ['tal · o', 't · alo', 'ta · l · o'] },
-        { word: 'aurinko', correct: 'au · rin · ko', wrongs: ['a · urin · ko', 'aur · in · ko', 'au · ri · nko'] },
-        { word: 'mansikka', correct: 'man · sik · ka', wrongs: ['ma · nsik · ka', 'mans · ik · ka', 'man · si · kka'] },
-        { word: 'koira', correct: 'koi · ra', wrongs: ['ko · ira', 'koir · a', 'k · oira'] },
-      ];
-      const item = pick(items);
+      const item = pick(SYLLABLE_SLICE_ITEMS);
       return {
         id: uid(skillId),
         skillId,
-        modality: 'recognize',
-        kind: 'choice',
-        visualBadge: item.word,
-        audioWord: item.word,
-        prompt: 'Miten sana tavutetaan?',
-        spokenPrompt: `Miten sana ${item.word} tavutetaan?`,
-        choices: shuffle([item.correct, ...item.wrongs]).map((s) => ({ id: s, label: s })),
-        answerId: item.correct,
+        modality: 'manipulate',
+        kind: 'syllable-slice',
+        word: item.word,
+        emoji: item.emoji,
+        syllables: item.syllables,
+        prompt: 'Katkaise tavut!',
+        spokenPrompt: `Katkaise sana ${item.word} tavuihin!`,
         hint: 'Sano sana hitaasti tavuittain.',
         explanation: `${item.word}!`,
       };

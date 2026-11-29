@@ -28,6 +28,8 @@ export interface FlowContext {
   recentModalities: Modality[];
   /** Pending remediation skill injected after a struggle */
   pendingRemediationSkillId: string | null;
+  /** Consecutive clean first-try solves (drives anti-boredom difficulty & stretch escalation) */
+  consecutiveCleanSolves?: number;
 }
 
 /**
@@ -70,27 +72,179 @@ function pickModalityForSkill(
     return lastMod === 'manipulate' ? 'build' : 'manipulate';
   }
 
+  // Missing addend rotates Cuisenaire mystery rod ('build') <-> 'recognize'
+  if (skillId === 'm-missing-addend') {
+    return lastMod === 'build' ? 'recognize' : 'build';
+  }
+
   // Finnish syllable/word reading rotates Slide-Blending <-> Elkonin Drag-Building!
   if (
     skillId === 'r-cvc-blend' ||
     skillId === 'r-digraphs' ||
-    skillId === 'r-blends' ||
-    skillId === 'r-magic-e' ||
-    skillId === 'r-vowel-teams' ||
-    skillId === 'r-r-controlled'
+    skillId === 'r-blends'
   ) {
     return lastMod === 'blend' ? 'build' : 'blend';
   }
 
+  // Long/short quantity (r-magic-e) rotates Slide-Blending -> Build -> Multi-letter Write!
+  if (skillId === 'r-magic-e') {
+    if (lastMod === 'blend') return 'build';
+    if (lastMod === 'build') return 'write';
+    return 'blend';
+  }
+
+  // Vowel teams & r-controlled rotate Blend -> Build -> Sentence Decode ('recognize')!
+  if (skillId === 'r-vowel-teams' || skillId === 'r-r-controlled') {
+    if (lastMod === 'blend') return 'build';
+    if (lastMod === 'build') return 'recognize';
+    return 'blend';
+  }
+
+  // Spelling rotates Elkonin Build <-> Multi-letter Write!
   if (skillId === 'r-cvc-spell') {
     return lastMod === 'build' ? 'write' : 'build';
   }
 
-  if (skillId === 'r-compounds' || skillId === 'r-prefixes' || skillId === 'r-suffixes' || skillId === 'r-roots') {
+  // Compound words rotate MorphemeSnap ('build') <-> Sentence Decode ('recognize')!
+  if (skillId === 'r-compounds') {
+    return lastMod === 'build' ? 'recognize' : 'build';
+  }
+
+  if (skillId === 'r-prefixes' || skillId === 'r-suffixes' || skillId === 'r-roots') {
     return 'build';
   }
 
   return 'recognize';
+}
+
+/**
+ * Picks the most generative modality for a skill when the learner is breezing through
+ * (write / build / decodable sentence) instead of passive recognition drills.
+ */
+function pickEscalatedModality(
+  skillId: string,
+  profile: LearnerProfile,
+  recentModalities: Modality[]
+): Modality {
+  const lastMod = recentModalities[recentModalities.length - 1];
+
+  // Letter sets, early counting, spelling & quantity -> freehand / multi-box writing!
+  if (
+    skillId === 'r-satpin' ||
+    skillId === 'r-mdgock' ||
+    skillId === 'r-eurhb' ||
+    skillId === 'r-vwxyz' ||
+    skillId === 'm-subitize' ||
+    skillId === 'm-count-10' ||
+    skillId === 'r-cvc-spell' ||
+    skillId === 'r-magic-e'
+  ) {
+    return 'write';
+  }
+
+  // Decodable sentence skills -> push into real Finnish sentence decoding ('recognize') or building
+  if (skillId === 'r-vowel-teams' || skillId === 'r-r-controlled' || skillId === 'r-compounds') {
+    return lastMod === 'recognize' ? 'build' : 'recognize';
+  }
+
+  // Blending & morphology -> active word/morpheme building
+  if (
+    skillId === 'r-cvc-blend' ||
+    skillId === 'r-digraphs' ||
+    skillId === 'r-blends' ||
+    skillId === 'r-prefixes' ||
+    skillId === 'r-suffixes' ||
+    skillId === 'r-roots'
+  ) {
+    return 'build';
+  }
+
+  // Proportional Cuisenaire / direct construction math skills
+  if (
+    skillId === 'm-make-5' ||
+    skillId === 'm-make-10' ||
+    skillId === 'm-add-10' ||
+    skillId === 'm-add-20' ||
+    skillId === 'm-skip-count' ||
+    skillId === 'm-arrays' ||
+    skillId === 'm-missing-addend'
+  ) {
+    return 'build';
+  }
+
+  return pickModalityForSkill(skillId, profile, recentModalities);
+}
+
+/**
+ * Finds an exciting Stretch Frontier skill one tier ahead in the DAG whose prerequisites
+ * are at least partially in progress or newly unlocked, so bright kids constantly taste
+ * next-level material instead of getting stuck in easy drills.
+ */
+function pickStretchSkill(
+  profile: LearnerProfile,
+  domainFilter: DomainFilter,
+  baseSkillId: string,
+  recentSkillIds: string[]
+): string | null {
+  const baseNode = SKILL_MAP[baseSkillId];
+  if (!baseNode) return null;
+
+  const targetDomain = domainFilter === 'all' ? baseNode.domain : domainFilter;
+  const domainSkills = getSkillsByDomain(targetDomain);
+  const lastSkillId = recentSkillIds[recentSkillIds.length - 1];
+  const nextTier = baseNode.tier + 1;
+
+  const scoreCandidate = (skill: (typeof domainSkills)[number]): number => {
+    const prereqs = skill.prerequisites;
+    const dependsOnBase = prereqs.some((p) => p.id === baseSkillId);
+    if (prereqs.length === 0) return dependsOnBase ? 2 : 0.5;
+
+    let metOrActive = 0;
+    for (const p of prereqs) {
+      const pProg = profile.skills[p.id];
+      if (
+        p.id === baseSkillId ||
+        isSkillMastered(pProg) ||
+        (pProg && (pProg.attempts > 0 || pProg.mastery > 0))
+      ) {
+        metOrActive++;
+      }
+    }
+    if (metOrActive === 0) return -1;
+    return (dependsOnBase ? 2 : 0) + metOrActive / prereqs.length;
+  };
+
+  // 1. Prefer unmastered skills exactly one tier ahead whose prerequisites are active/unlocked
+  const oneTierAhead = domainSkills
+    .filter(
+      (s) =>
+        s.tier === nextTier &&
+        s.id !== baseSkillId &&
+        s.id !== lastSkillId &&
+        !isSkillMastered(profile.skills[s.id])
+    )
+    .map((s) => ({ skill: s, score: scoreCandidate(s) }))
+    .filter((entry) => entry.score > 0)
+    .sort((a, b) => b.score - a.score || a.skill.col - b.skill.col);
+
+  if (oneTierAhead.length > 0) {
+    return oneTierAhead[0].skill.id;
+  }
+
+  // 2. Fallback: lowest higher-tier unmastered skill with at least one active/mastered prerequisite
+  const higherTier = domainSkills
+    .filter(
+      (s) =>
+        s.tier > baseNode.tier &&
+        s.id !== baseSkillId &&
+        s.id !== lastSkillId &&
+        !isSkillMastered(profile.skills[s.id])
+    )
+    .map((s) => ({ skill: s, score: scoreCandidate(s) }))
+    .filter((entry) => entry.score > 0)
+    .sort((a, b) => a.skill.tier - b.skill.tier || b.score - a.score);
+
+  return higherTier[0]?.skill.id ?? null;
 }
 
 /**
@@ -140,6 +294,37 @@ export function pickNextFlowItem(
       activeFocus = null;
     } else if (justMastered || ctx.stepIndex >= 3) {
       activeFocus = null;
+    }
+  }
+
+  const cleanStreak = ctx.consecutiveCleanSolves ?? 0;
+
+  // 2.5. Anti-Boredom Stretch Frontier Challenge:
+  // Every 3rd clean solve on a streak (consecutiveCleanSolves >= 3 && stepIndex % 3 === 2),
+  // inject a next-tier skill from the DAG so bright learners constantly taste exciting material!
+  if (cleanStreak >= 3 && ctx.stepIndex % 3 === 2) {
+    const anchorDomain =
+      ctx.domainFilter === 'all'
+        ? (activeFocus ? SKILL_MAP[activeFocus]?.domain : undefined) ??
+          (ctx.recentSkillIds.length > 0
+            ? SKILL_MAP[ctx.recentSkillIds[ctx.recentSkillIds.length - 1]]?.domain
+            : undefined) ??
+          'reading'
+        : ctx.domainFilter;
+    const anchorSkillId = activeFocus ?? pickNextBestSkill(profile, anchorDomain, nowMs);
+    const stretchId = pickStretchSkill(profile, ctx.domainFilter, anchorSkillId, ctx.recentSkillIds);
+    if (stretchId) {
+      return {
+        item: {
+          id: `flow-str-${stretchId}-${ctx.stepIndex}-${Math.random().toString(36).slice(2, 5)}`,
+          skillId: stretchId,
+          role: 'stretch',
+          scaffoldLevel: 1,
+          difficulty: 2,
+          preferredModality: pickModalityForSkill(stretchId, profile, ctx.recentModalities),
+        },
+        nextFocusSkillId: activeFocus,
+      };
     }
   }
 
@@ -227,14 +412,24 @@ export function pickNextFlowItem(
     (c) => c.skillId === targetId && c.count >= 1
   );
 
+  // Dynamic Anti-Boredom Escalation:
+  // When breezing through (2+ consecutive clean solves), jump straight to difficulty 3,
+  // scaffoldLevel 0 (zero crutches), and the skill's most generative modality!
+  const isEscalated = cleanStreak >= 2;
+  const scaffoldLevel = isEscalated ? 0 : getRecommendedScaffoldLevel(prog);
+  const difficulty = isEscalated ? 3 : getRecommendedDifficulty(prog);
+  const preferredModality = isEscalated
+    ? pickEscalatedModality(targetId, profile, ctx.recentModalities)
+    : pickModalityForSkill(targetId, profile, ctx.recentModalities);
+
   return {
     item: {
       id: `flow-tgt-${targetId}-${ctx.stepIndex}-${Math.random().toString(36).slice(2, 5)}`,
       skillId: targetId,
       role: 'target',
-      scaffoldLevel: getRecommendedScaffoldLevel(prog),
-      difficulty: getRecommendedDifficulty(prog),
-      preferredModality: pickModalityForSkill(targetId, profile, ctx.recentModalities),
+      scaffoldLevel,
+      difficulty,
+      preferredModality,
       confusionContrast: recentConfusion
         ? { expected: recentConfusion.expected, distractor: recentConfusion.chosen }
         : undefined,

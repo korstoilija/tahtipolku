@@ -24,6 +24,12 @@ import type {
   QuestItem,
 } from '../engine/types';
 import {
+  PhonemeStretchView,
+  SentenceDecodeView,
+  SyllableDrumView,
+  SyllableSliceView,
+} from './manipulatives/LiteracyToys';
+import {
   ArrayBuilderView,
   BalanceScaleView,
   CompareView,
@@ -35,6 +41,7 @@ import {
   type SolveMeta,
   TenFrameView,
 } from './manipulatives/MathManipulatives';
+import { DivisionDealerView, SkipJumpView } from './manipulatives/MathToys';
 import {
   ChoiceView,
   MorphemeSnapView,
@@ -68,9 +75,15 @@ function collectChallengeAudio(ch: Challenge): Array<string | undefined> {
     list.push(ch.speakWord, ch.targetWord);
     for (const tile of ch.bankTiles) list.push(tile.phonemeSpeak);
   } else if (ch.kind === 'writing') {
-    list.push(ch.speakAudio, ch.contextWord);
+    list.push(ch.speakAudio, ch.contextWord, ch.targetWord?.toLowerCase());
   } else if (ch.kind === 'morpheme-snap') {
     list.push(ch.resultingWord);
+  } else if (ch.kind === 'phoneme-stretch') {
+    list.push(ch.targetWord, ...Object.keys(ch.wordMeanings));
+  } else if (ch.kind === 'syllable-drum' || ch.kind === 'syllable-slice') {
+    list.push(ch.word, ...ch.syllables);
+  } else if (ch.kind === 'sentence-decode') {
+    list.push(ch.fullSentence, ...ch.words.map((w) => w.toLowerCase()));
   }
   return list;
 }
@@ -96,6 +109,7 @@ export const FlowView: React.FC<FlowViewProps> = ({
     recentSkillIds: [],
     recentModalities: [],
     pendingRemediationSkillId: null,
+    consecutiveCleanSolves: 0,
   }));
 
   const [currentItem, setCurrentItem] = useState<QuestItem>(() => {
@@ -106,6 +120,7 @@ export const FlowView: React.FC<FlowViewProps> = ({
       recentSkillIds: [],
       recentModalities: [],
       pendingRemediationSkillId: null,
+      consecutiveCleanSolves: 0,
     });
     return first.item;
   });
@@ -140,6 +155,7 @@ export const FlowView: React.FC<FlowViewProps> = ({
   const currentMasteryPct = Math.round(
     (profile.skills[currentItem.skillId]?.mastery ?? 0) * 100
   );
+  const isStretch = currentItem.role === 'stretch' || currentItem.difficulty === 3;
 
   useEffect(() => {
     itemStartTimeRef.current = Date.now();
@@ -194,6 +210,10 @@ export const FlowView: React.FC<FlowViewProps> = ({
     onUpdateProfile(result.profile);
 
     // Pre-pick next micro-task right away & warm its Finnish MP3s during celebration!
+    // Increment clean streak on first-try no-hint solves; reset to 0 on mistakes/hints
+    const nextConsecutiveCleanSolves =
+      meta.mistakes === 0 && !usedHint ? (flowCtx.consecutiveCleanSolves ?? 0) + 1 : 0;
+
     const nextCtxBase: FlowContext = {
       domainFilter: flowCtx.domainFilter,
       focusSkillId: flowCtx.focusSkillId,
@@ -201,6 +221,7 @@ export const FlowView: React.FC<FlowViewProps> = ({
       recentSkillIds: [...flowCtx.recentSkillIds, currentItem.skillId].slice(-6),
       recentModalities: [...flowCtx.recentModalities, modality].slice(-6),
       pendingRemediationSkillId: result.weakestPrereqForRemediation,
+      consecutiveCleanSolves: nextConsecutiveCleanSolves,
     };
 
     const picked = pickNextFlowItem(result.profile, nextCtxBase);
@@ -300,7 +321,7 @@ export const FlowView: React.FC<FlowViewProps> = ({
         </button>
 
         {/* Live Skill Mastery Pill (smooth progress without artificial 6-dot walls!) */}
-        <div className="flow-skill-pill">
+        <div className={`flow-skill-pill ${isStretch ? 'is-stretch' : ''}`}>
           <span
             className={`flow-companion ${celebrationBanner ? 'is-happy' : ''}`}
             aria-hidden="true"
@@ -308,6 +329,15 @@ export const FlowView: React.FC<FlowViewProps> = ({
             {profile.avatar}
           </span>
           <span className="flow-skill-icon">{currentSkill?.icon}</span>
+          {isStretch && (
+            <span
+              className="flow-stretch-spark"
+              aria-label={currentItem.role === 'stretch' ? 'Haastetähti' : 'Haastetaso'}
+              title={currentItem.role === 'stretch' ? 'Haastetähti' : 'Haastetaso'}
+            >
+              ⚡
+            </span>
+          )}
           <div className="flow-bar-wrap">
             <div className="flow-bar-track">
               <div
@@ -322,7 +352,7 @@ export const FlowView: React.FC<FlowViewProps> = ({
         <div className="quest-voice-tools">
           <button
             type="button"
-            className="btn-ghost icon-only"
+            className={`btn-ghost icon-only ${usedHint ? 'is-hint-active' : ''}`}
             onClick={() => {
               unlockAudio();
               playTap(profile.soundEnabled);
@@ -468,6 +498,62 @@ export const FlowView: React.FC<FlowViewProps> = ({
               challenge={challenge}
               soundEnabled={profile.soundEnabled}
               voiceEnabled={profile.voiceEnabled}
+              locked={transitioning}
+              onSolve={handleSolve}
+            />
+          )}
+          {challenge.kind === 'phoneme-stretch' && (
+            <PhonemeStretchView
+              challenge={challenge}
+              soundEnabled={profile.soundEnabled}
+              voiceEnabled={profile.voiceEnabled}
+              locked={transitioning}
+              onSolve={handleSolve}
+            />
+          )}
+          {challenge.kind === 'syllable-drum' && (
+            <SyllableDrumView
+              challenge={challenge}
+              soundEnabled={profile.soundEnabled}
+              voiceEnabled={profile.voiceEnabled}
+              locked={transitioning}
+              onSolve={handleSolve}
+            />
+          )}
+          {challenge.kind === 'syllable-slice' && (
+            <SyllableSliceView
+              challenge={challenge}
+              soundEnabled={profile.soundEnabled}
+              voiceEnabled={profile.voiceEnabled}
+              locked={transitioning}
+              onSolve={handleSolve}
+            />
+          )}
+          {challenge.kind === 'sentence-decode' && (
+            <SentenceDecodeView
+              challenge={challenge}
+              soundEnabled={profile.soundEnabled}
+              voiceEnabled={profile.voiceEnabled}
+              locked={transitioning}
+              onSolve={handleSolve}
+            />
+          )}
+          {challenge.kind === 'division-dealer' && (
+            <DivisionDealerView
+              challenge={challenge}
+              soundEnabled={profile.soundEnabled}
+              voiceEnabled={profile.voiceEnabled}
+              scaffoldLevel={currentItem.scaffoldLevel}
+              locked={transitioning}
+              onSolve={handleSolve}
+            />
+          )}
+          {challenge.kind === 'skip-jump' && (
+            <SkipJumpView
+              challenge={challenge}
+              soundEnabled={profile.soundEnabled}
+              voiceEnabled={profile.voiceEnabled}
+              scaffoldLevel={currentItem.scaffoldLevel}
               locked={transitioning}
               onSolve={handleSolve}
             />

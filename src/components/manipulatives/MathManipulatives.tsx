@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Eye, RotateCcw } from 'lucide-react';
-import { playGentleNudge, playPop, playTap } from '../../audio/soundEngine';
+import { playBundleChime, playGentleNudge, playPop, playTap } from '../../audio/soundEngine';
 import type {
   ArrayBuilderChallenge,
   BalanceScaleChallenge,
@@ -537,7 +537,7 @@ export const NumberLineView: React.FC<BaseProps & { challenge: NumberLineChallen
 };
 
 // =========================================================================
-// 6. PLACE VALUE (2-Tap Montessori 10-Rod & 3×3 Cube Rack — Zero Form Steppers!)
+// 6. PLACE VALUE (2-Tap Montessori 10-Rod & Cube Rack + DragonBox 10-Niputus!)
 // =========================================================================
 export const PlaceValueView: React.FC<BaseProps & { challenge: PlaceValueChallenge }> = ({
   challenge,
@@ -549,17 +549,28 @@ export const PlaceValueView: React.FC<BaseProps & { challenge: PlaceValueChallen
   const [tens, setTens] = useState(challenge.initialTens ?? 0);
   const [ones, setOnes] = useState(challenge.initialOnes ?? 0);
   const [solved, setSolved] = useState(false);
+  const [justBundled, setJustBundled] = useState(false);
   const settleRef = useRef<number | null>(null);
+  const bundleTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     setTens(challenge.initialTens ?? 0);
     setOnes(challenge.initialOnes ?? 0);
     setSolved(false);
+    setJustBundled(false);
     if (settleRef.current) window.clearTimeout(settleRef.current);
+    if (bundleTimerRef.current) window.clearTimeout(bundleTimerRef.current);
     return () => {
       if (settleRef.current) window.clearTimeout(settleRef.current);
+      if (bundleTimerRef.current) window.clearTimeout(bundleTimerRef.current);
     };
   }, [challenge.id, challenge.initialTens, challenge.initialOnes]);
+
+  const isCarryAdd =
+    challenge.mode === 'add-two-digit' &&
+    (challenge.initialOnes ?? 0) + ((challenge.addend ?? 0) % 10) >= 10;
+  const maxOnes = isCarryAdd ? 15 : 9;
+  const canBundle = ones >= 10 && tens < 9 && !locked && !solved;
 
   const applySelection = (nextT: number, nextO: number) => {
     if (locked || solved) return;
@@ -567,12 +578,22 @@ export const PlaceValueView: React.FC<BaseProps & { challenge: PlaceValueChallen
     setOnes(nextO);
     if (settleRef.current) window.clearTimeout(settleRef.current);
     const total = nextT * 10 + nextO;
-    if (total === challenge.targetNumber) {
+    // Require magnetic 10-bundling whenever ones >= 10 so carry becomes a joyful hands-on moment!
+    if (total === challenge.targetNumber && nextO < 10) {
       setSolved(true);
       settleRef.current = window.setTimeout(() => {
         onSolve({ mistakes: 0 });
-      }, 360);
+      }, 380);
     }
+  };
+
+  const handleBundle = () => {
+    if (!canBundle) return;
+    playBundleChime(soundEnabled);
+    setJustBundled(true);
+    if (bundleTimerRef.current) window.clearTimeout(bundleTimerRef.current);
+    bundleTimerRef.current = window.setTimeout(() => setJustBundled(false), 540);
+    applySelection(tens + 1, ones - 10);
   };
 
   const currentTotal = tens * 10 + ones;
@@ -602,7 +623,7 @@ export const PlaceValueView: React.FC<BaseProps & { challenge: PlaceValueChallen
       )}
 
       <div className="pv-rack-board">
-        {/* Left: 9 Tactile 10-Rods (1 tap or slide selects 1..9 tens!) */}
+        {/* Left: 9 Tactile 10-Rods (1 tap selects 1..9 tens!) */}
         <div className="pv-rack-panel is-tens">
           <div className="pv-rack-top">
             <span className="pv-rack-badge tens">10</span>
@@ -612,6 +633,7 @@ export const PlaceValueView: React.FC<BaseProps & { challenge: PlaceValueChallen
             {Array.from({ length: 9 }, (_, i) => {
               const count = i + 1;
               const isLit = count <= tens;
+              const isNewlyBundled = justBundled && count === tens;
               return (
                 <button
                   key={count}
@@ -623,7 +645,9 @@ export const PlaceValueView: React.FC<BaseProps & { challenge: PlaceValueChallen
                     playPop(soundEnabled, next + 1);
                     applySelection(next, ones);
                   }}
-                  className={`pv-rod-slot ${isLit ? 'is-lit' : ''} ${solved && isLit ? 'is-win' : ''}`}
+                  className={`pv-rod-slot ${isLit ? 'is-lit' : ''} ${
+                    isNewlyBundled ? 'is-bundle-pop' : ''
+                  } ${solved && isLit ? 'is-win' : ''}`}
                 >
                   {Array.from({ length: 10 }, (__, seg) => (
                     <span key={seg} className="pv-rod-seg" />
@@ -634,16 +658,21 @@ export const PlaceValueView: React.FC<BaseProps & { challenge: PlaceValueChallen
           </div>
         </div>
 
-        {/* Right: 3×3 Montessori Ones Cube Grid (1 tap selects 1..9 ones!) */}
+        {/* Right: Montessori Ones Cube Grid (3×3 normal, or 15 cubes for carry 10-Niputus!) */}
         <div className="pv-rack-panel is-ones">
           <div className="pv-rack-top">
             <span className="pv-rack-badge ones">1</span>
             <span className="pv-subtotal ones">{ones}</span>
           </div>
-          <div className="pv-cube-grid" role="group" aria-label="Ykköskuutiot">
-            {Array.from({ length: 9 }, (_, i) => {
+          <div
+            className={`pv-cube-grid ${isCarryAdd ? 'is-carry' : ''}`}
+            role="group"
+            aria-label="Ykköskuutiot"
+          >
+            {Array.from({ length: maxOnes }, (_, i) => {
               const count = i + 1;
               const isLit = count <= ones;
+              const isCarryCube = count > 9;
               return (
                 <button
                   key={count}
@@ -655,7 +684,9 @@ export const PlaceValueView: React.FC<BaseProps & { challenge: PlaceValueChallen
                     playPop(soundEnabled, next);
                     applySelection(tens, next);
                   }}
-                  className={`pv-cube-slot ${isLit ? 'is-lit' : ''} ${solved && isLit ? 'is-win' : ''}`}
+                  className={`pv-cube-slot ${isLit ? 'is-lit' : ''} ${
+                    isCarryCube ? 'is-carry-cube' : ''
+                  } ${solved && isLit ? 'is-win' : ''}`}
                 />
               );
             })}
@@ -663,8 +694,20 @@ export const PlaceValueView: React.FC<BaseProps & { challenge: PlaceValueChallen
         </div>
       </div>
 
+      {/* DragonBox Magnetic 10-Bundling Action Button */}
+      {ones >= 10 && !solved && (
+        <button
+          type="button"
+          disabled={!canBundle}
+          className="pv-bundle-btn"
+          onClick={handleBundle}
+        >
+          ⚡ Niputa 10 → 1 kymppi!
+        </button>
+      )}
+
       {/* Live Visual Decomposition Bar: 70 + 3 = 73 */}
-      {scaffoldLevel >= 1 && (
+      {(scaffoldLevel >= 1 || ones >= 10) && (
         <div className={`pv-sum-bar ${solved ? 'is-win-pop' : ''}`}>
           <span className="cyan-text">{tens * 10}</span>
           <span className="pv-sum-op">+</span>
