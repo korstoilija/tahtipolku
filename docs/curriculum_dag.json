@@ -1,0 +1,475 @@
+{
+  "schema_version": "1.1",
+  "title_fi": "Rakenteesta Laskentaan · Seikkailukartta (Oppimis-DAG)",
+  "title_en": "From Structure to Calculation · Early-Math Learning DAG",
+  "target_learner": "Gifted 4-year-old (non-reading, tactile B&W crayon play + 20s parent co-play)",
+  "summary": {
+    "total_nodes": 22,
+    "ready_count": 22,
+    "frontier_count": 0,
+    "branches_count": 5,
+    "requires_edges_count": 21,
+    "bridges_count": 12,
+    "equilibrium": "0 / 22 falsified (Primal-Dual Equilibrium)"
+  },
+  "design_foundations": [
+    "Math Academy Knowledge Graph & FIRe (Fractional Implicit Repetition): strict minimal prerequisite DAG + cross-branch conceptual bridges that implicitly reinforce earlier nodes.",
+    "Knowledge Space Theory (Doignon & Falmagne) & Clements–Sarama Learning Trajectories: multidimensional parallel knowledge states rather than an artificial linear list.",
+    "Alexander Zvonkin (Math from Three to Seven): logic/Venn sets, mirror symmetry, combinatorics, graph theory, invariants, and arbitrary number bases for preschoolers.",
+    "Beast Academy Level 1–2: comparing/inequalities (<, >), explicit visual subtraction/difference, polyominoes, patterns & growing sequences, and puzzle-first problem solving."
+  ],
+  "branches": [
+    {
+      "id": "space_graphs",
+      "order": 0,
+      "title_fi": "Avaruus, symmetria & verkot",
+      "short_fi": "Avaruus & verkot",
+      "title_en": "Space, Symmetry & Graphs"
+    },
+    {
+      "id": "parity_bases",
+      "order": 1,
+      "title_fi": "Parillisuus & lukujärjestelmät",
+      "short_fi": "Parit & tukikohdat",
+      "title_en": "Parity & Number Bases"
+    },
+    {
+      "id": "sets_logic",
+      "order": 2,
+      "title_fi": "Perusta, joukot & yhdistelmät",
+      "short_fi": "Joukot & yhdistelmät",
+      "title_en": "Foundations, Sets & Combinatorics"
+    },
+    {
+      "id": "algebra_order",
+      "order": 3,
+      "title_fi": "Osat, algebra & järjestys",
+      "short_fi": "Osat & algebra",
+      "title_en": "Part-Whole, Algebra & Order"
+    },
+    {
+      "id": "numbers_functions",
+      "order": 4,
+      "title_fi": "Luvut, kierto & funktiot",
+      "short_fi": "Luvut & koneet",
+      "title_en": "Integers, Cycles & Functions"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "M0",
+      "title_fi": "Luvut ja merkit · 0–10",
+      "short_fi": "Luvut 0–10",
+      "title_en": "Numbers & Symbols (0–10, +, =, ×2)",
+      "icon_hint": "dots_0_10",
+      "branch": "sets_logic",
+      "layer": 0,
+      "status": "ready",
+      "requires": [],
+      "bridges": [],
+      "unlocks_why": "Maps numerals 0–10 to hollow dots & ten-frames and introduces +, =, and ×2 doubling, unlocking all 4 parallel math worlds.",
+      "symbols_introduced": ["0-10", "empty_0", "ten_frame", "+", "=", "x2_doubling", "1to1_line"]
+    },
+    {
+      "id": "M1a",
+      "title_fi": "Yksi yhteen · Bijektio",
+      "short_fi": "Yksi yhteen",
+      "title_en": "Bijections & Cardinality",
+      "icon_hint": "pair_circle_tri",
+      "branch": "sets_logic",
+      "layer": 1,
+      "status": "ready",
+      "requires": ["M0"],
+      "bridges": [],
+      "unlocks_why": "Proves count invariance via 1-to-1 pairing and introduces ≠ and the lonely-dot visual, unlocking splits, parity, sets, and combinatorics.",
+      "symbols_introduced": ["neq", "choice_pills", "lonely_dot_ring", "bijection"]
+    },
+    {
+      "id": "M1b",
+      "title_fi": "Osat ja kokonaisuus",
+      "short_fi": "Osat & koko",
+      "title_en": "Part-Whole Dot Partitions",
+      "icon_hint": "dot_split",
+      "branch": "algebra_order",
+      "layer": 2,
+      "status": "ready",
+      "requires": ["M1a"],
+      "bridges": [],
+      "unlocks_why": "Decomposes totals into equal and unequal parts (with ≠ splits and = tie-brackets), unlocking balance algebra, subtraction, and function machines.",
+      "symbols_introduced": ["no_blank_dot_lock", "equal_tie_bracket", "multi_crayon_split"]
+    },
+    {
+      "id": "M2a",
+      "title_fi": "Parit ja parittomuus",
+      "short_fi": "Parillisuus",
+      "title_en": "Parity & Pairing Sums",
+      "icon_hint": "even_odd_pairs",
+      "branch": "parity_bases",
+      "layer": 2,
+      "status": "ready",
+      "requires": ["M1a"],
+      "bridges": [
+        {
+          "target": "M7b",
+          "reason": "Parity of vertex degrees explains Eulerian paths and why K4 (4 odd corners) cannot be traced in one stroke."
+        },
+        {
+          "target": "M7a",
+          "reason": "Even rings (4-pie) alternate in 2 colors, while odd rings (5-pie) force a 3rd color."
+        },
+        {
+          "target": "M5a",
+          "reason": "Jumping by ±2 from floor 0 preserves even parity and leaps straight over odd target floor 3."
+        }
+      ],
+      "unlocks_why": "Turns 1-to-1 pairing into the even/odd invariant, unlocking domino tilings, binary explosions, and hidden graph/number invariants.",
+      "symbols_introduced": ["even_pill_oo", "odd_pill_o", "parity_sum_invariant"]
+    },
+    {
+      "id": "M2b",
+      "title_fi": "Dominot ja laatoitus",
+      "short_fi": "Dominot",
+      "title_en": "Domino Tiling & Parity Invariants",
+      "icon_hint": "domino",
+      "branch": "space_graphs",
+      "layer": 3,
+      "status": "ready",
+      "requires": ["M2a"],
+      "bridges": [
+        {
+          "target": "F4",
+          "reason": "Both live on 2D square grids where checkerboard parity governs domino coverability and Manhattan step parity."
+        }
+      ],
+      "unlocks_why": "Lifts 1D pairing into 2D polyomino grids, proving visually why a 3×3 (9-square) board can never be tiled by 1×2 dominoes.",
+      "symbols_introduced": ["1x2_domino", "polyomino_grid", "blocked_x_cell"]
+    },
+    {
+      "id": "M3a",
+      "title_fi": "Vaaka ja algebra",
+      "short_fi": "Vaaka",
+      "title_en": "Visual Algebra (Balance Scales)",
+      "icon_hint": "scale",
+      "branch": "algebra_order",
+      "layer": 3,
+      "status": "ready",
+      "requires": ["M1b"],
+      "bridges": [
+        {
+          "target": "M6a",
+          "reason": "Solving □ + 1 = 6 on a balance scale is the algebraic twin of running a [+2] function machine backwards from 7."
+        }
+      ],
+      "unlocks_why": "Turns part-whole equality into canceling identical items from both pans, unlocking linear systems and tilted-scale inequalities.",
+      "symbols_introduced": ["balance_scale", "shape_unknowns", "pan_cancellation"]
+    },
+    {
+      "id": "M3b",
+      "title_fi": "Kaksi vaakaa · Yhtälöryhmä",
+      "short_fi": "Kaksi vaakaa",
+      "title_en": "Two-Scale Systems of Equations",
+      "icon_hint": "double_scale",
+      "branch": "algebra_order",
+      "layer": 4,
+      "status": "ready",
+      "requires": ["M3a"],
+      "bridges": [
+        {
+          "target": "F1",
+          "reason": "Chaining two simultaneous scales (&) generalizes directly into transitive inequality chains (A > B > C)."
+        }
+      ],
+      "unlocks_why": "Introduces simultaneous constraints (&), substitution (☆ = △△), elimination, and detecting inconsistent systems.",
+      "symbols_introduced": ["simultaneous_and", "substitution", "elimination"]
+    },
+    {
+      "id": "M4a",
+      "title_fi": "Räjähtävät pisteet · 1←2",
+      "short_fi": "1←2 Räjähdys",
+      "title_en": "Exploding Dots · Binary (1←2)",
+      "icon_hint": "boom_2",
+      "branch": "parity_bases",
+      "layer": 3,
+      "status": "ready",
+      "requires": ["M2a"],
+      "bridges": [
+        {
+          "target": "M6b",
+          "reason": "The 8 distinct 3-block two-color towers on M6b Card 3 are exact 3-bit binary codes (000–111) from M4a."
+        }
+      ],
+      "unlocks_why": "Iterates 2-dot pairing across place-value boxes to generate binary codes, unlocking reverse decoding and arbitrary bases.",
+      "symbols_introduced": ["exploding_1_left_2", "place_value_boxes", "binary_digits", "overflow_wall"]
+    },
+    {
+      "id": "M4b",
+      "title_fi": "Purku ja 1←3",
+      "short_fi": "Purku & 1←3",
+      "title_en": "Unexploding (1→2) & Base-3 (1←3)",
+      "icon_hint": "unexplode_3",
+      "branch": "parity_bases",
+      "layer": 4,
+      "status": "ready",
+      "requires": ["M4a"],
+      "bridges": [],
+      "unlocks_why": "Reverses explosions (1→2 doubling weights 8·4·2·1) and switches base to 1←3, unlocking full base-10 decimal place value.",
+      "symbols_introduced": ["unexploding_1_right_2", "base_3_rule_switch", "locked_ones_digit"]
+    },
+    {
+      "id": "M4c",
+      "title_fi": "Kymmenjärjestelmä · 1←10",
+      "short_fi": "1←10 Kymppi",
+      "title_en": "Decimal Bridge (1←10 Place Value)",
+      "icon_hint": "boom_10",
+      "branch": "parity_bases",
+      "layer": 5,
+      "status": "ready",
+      "requires": ["M4b"],
+      "bridges": [],
+      "unlocks_why": "Reveals everyday base-10 numerals (10, 13, 21, 14) as just the 1←10 / 1→10 exploding-dot machine using ten-frame bundles.",
+      "symbols_introduced": ["exploding_1_left_10", "ten_bundle_carry", "decimal_place_value"]
+    },
+    {
+      "id": "M5a",
+      "title_fi": "Hissi · Negatiiviset luvut",
+      "short_fi": "Hissi",
+      "title_en": "Underground Elevator (Integers −5..10)",
+      "icon_hint": "elevator",
+      "branch": "numbers_functions",
+      "layer": 1,
+      "status": "ready",
+      "requires": ["M0"],
+      "bridges": [],
+      "unlocks_why": "Turns counting into signed vertical hops crossing 0 into negative basement floors, unlocking modular clocks and 2D coordinates.",
+      "symbols_introduced": ["negative_integers", "up_down_hop_pills", "goal_star", "inverse_start_q"]
+    },
+    {
+      "id": "M5b",
+      "title_fi": "Kellokehä · Modulaarinen kierto",
+      "short_fi": "4-Kello",
+      "title_en": "4-Stop Modular Clock (Z_4)",
+      "icon_hint": "clock4",
+      "branch": "numbers_functions",
+      "layer": 2,
+      "status": "ready",
+      "requires": ["M5a"],
+      "bridges": [
+        {
+          "target": "F6",
+          "reason": "Wrapping around a 4-stop ring (0→1→2→3→0) is the algebraic engine behind periodic repeating patterns."
+        }
+      ],
+      "unlocks_why": "Wraps directed hopping onto a 4-stop cycle with CW/CCW inverses and subgroups (<2> = {0,2}), bridging to periodic sequences.",
+      "symbols_introduced": ["modular_ring_z4", "cw_ccw_turns", "cyclic_identity_lap"]
+    },
+    {
+      "id": "M6a",
+      "title_fi": "Funktiokone ja käänteiskone",
+      "short_fi": "Funktiokone",
+      "title_en": "Function Machines & Inverses",
+      "icon_hint": "func_machine",
+      "branch": "numbers_functions",
+      "layer": 3,
+      "status": "ready",
+      "requires": ["M1b"],
+      "bridges": [],
+      "unlocks_why": "Abstracts +2 and ×2 into input–output rules, inverse backtracking, and mystery-rule induction, unlocking iterated sequences.",
+      "symbols_introduced": ["input_output_machine", "inverse_machine", "mystery_rule_q"]
+    },
+    {
+      "id": "M6b",
+      "title_fi": "Yhdistelmät ja kyyhkyslakka",
+      "short_fi": "Yhdistelmät",
+      "title_en": "Combinatorial Trees & Pigeonhole",
+      "icon_hint": "icecream",
+      "branch": "sets_logic",
+      "layer": 2,
+      "status": "ready",
+      "requires": ["M1a"],
+      "bridges": [],
+      "unlocks_why": "Systematically counts products (2×2, 3×2, 2³) and permutations (3!) under ≠ rules, exposing the Pigeonhole Principle on 5 cones.",
+      "symbols_introduced": ["cartesian_product", "permutations_no_repeat", "pigeonhole_trap"]
+    },
+    {
+      "id": "M7a",
+      "title_fi": "Kartan väritys · Kromaattinen luku",
+      "short_fi": "Kartta",
+      "title_en": "Map Coloring & Chromatic Number",
+      "icon_hint": "map_4slice",
+      "branch": "space_graphs",
+      "layer": 1,
+      "status": "ready",
+      "requires": ["M0"],
+      "bridges": [
+        {
+          "target": "M7b",
+          "reason": "Planar graph duality: both M7a Ansa (4 mutually touching regions) and M7b Ansa (4 mutually linked corners) are K4."
+        }
+      ],
+      "unlocks_why": "Introduces adjacency constraints and minimum coloring (χ = 2, 3, 4) immediately after M0, revealing the 4-color K4 barrier.",
+      "symbols_introduced": ["shared_border_constraint", "chromatic_number_2_3_4"]
+    },
+    {
+      "id": "M7b",
+      "title_fi": "Yksiviivapiirros · Eulerin polku",
+      "short_fi": "Yksiviiva",
+      "title_en": "One-Stroke Eulerian Paths",
+      "icon_hint": "house",
+      "branch": "space_graphs",
+      "layer": 1,
+      "status": "ready",
+      "requires": ["M0"],
+      "bridges": [],
+      "unlocks_why": "Introduces vertices, edges, and single-pass traversal (House of Santa Claus), preparing the discovery of Euler's odd-degree theorem.",
+      "symbols_introduced": ["graph_vertices_edges", "single_pass_trace", "eulerian_path"]
+    },
+    {
+      "id": "F1",
+      "title_fi": "Kallistuva vaaka · Järjestys (<, >)",
+      "short_fi": "Järjestys < >",
+      "title_en": "Tilted Scales & Transitive Order (<, >)",
+      "icon_hint": "tilted_scale",
+      "branch": "algebra_order",
+      "layer": 4,
+      "status": "ready",
+      "requires": ["M3a"],
+      "bridges": [],
+      "unlocks_why": "Extends balanced equality (=) to strict order (<, >), heavier/lighter deduction, and transitive ranking (A > B > C).",
+      "symbols_introduced": ["less_greater_signs", "tilted_beam", "transitive_chain"]
+    },
+    {
+      "id": "F2",
+      "title_fi": "Peilisymmetria ja heijastus",
+      "short_fi": "Peilisymmetria",
+      "title_en": "Mirror Symmetry & Reflections",
+      "icon_hint": "butterfly_sym",
+      "branch": "space_graphs",
+      "layer": 1,
+      "status": "ready",
+      "requires": ["M0"],
+      "bridges": [],
+      "unlocks_why": "Adds Euclidean geometry and reflection invariance across a mirror axis, completing the spatial track alongside discrete graphs.",
+      "symbols_introduced": ["mirror_axis", "axial_reflection", "asymmetry_ansa"]
+    },
+    {
+      "id": "F3",
+      "title_fi": "Logiikka ja Venn-joukot (JA / EI)",
+      "short_fi": "Venn-joukot",
+      "title_en": "Logic & Venn Sets (AND / NOT)",
+      "icon_hint": "venn",
+      "branch": "sets_logic",
+      "layer": 2,
+      "status": "ready",
+      "requires": ["M1a"],
+      "bridges": [
+        {
+          "target": "M6b",
+          "reason": "Venn loops classify shapes by two attributes (shape AND pattern), directly scaffolding M6b's Cartesian combinations."
+        }
+      ],
+      "unlocks_why": "Teaches multi-attribute classification, set intersection (AND), negation (NOT), and empty-intersection contradictions.",
+      "symbols_introduced": ["venn_overlap_and", "outside_not", "empty_intersection"]
+    },
+    {
+      "id": "F4",
+      "title_fi": "Ruudukkokoordinaatit · Aarre kartalla",
+      "short_fi": "Koordinaatit",
+      "title_en": "2D Grid Coordinates & Treasure Map",
+      "icon_hint": "grid_treasure",
+      "branch": "numbers_functions",
+      "layer": 2,
+      "status": "ready",
+      "requires": ["M5a"],
+      "bridges": [],
+      "unlocks_why": "Lifts 1D vertical elevator steps into 2D (→, ↑) addresses and short directional programs on a treasure grid.",
+      "symbols_introduced": ["2d_coordinates", "4way_arrow_program", "grid_origin"]
+    },
+    {
+      "id": "F5",
+      "title_fi": "Erotus ja puuttuva osa (−)",
+      "short_fi": "Erotus (−)",
+      "title_en": "Visual Subtraction & Missing Part (−)",
+      "icon_hint": "minus_dots",
+      "branch": "algebra_order",
+      "layer": 3,
+      "status": "ready",
+      "requires": ["M1b"],
+      "bridges": [
+        {
+          "target": "M3a",
+          "reason": "Crossing out dots on both pans in M3a is visually subtracting the same quantity from both sides."
+        },
+        {
+          "target": "M5a",
+          "reason": "F5's Ansa (taking 5 dots from 3 is impossible) motivates M5a's underground negative numbers (−2)."
+        }
+      ],
+      "unlocks_why": "Explicitly introduces the binary minus (−) as both take-away and missing-part difference, closing the gap between + and negatives.",
+      "symbols_introduced": ["binary_minus", "take_away_cross", "difference_comparison"]
+    },
+    {
+      "id": "F6",
+      "title_fi": "Kasvavat jonot ja rekursio",
+      "short_fi": "Jonot & kasvu",
+      "title_en": "Growing Sequences & Recursion",
+      "icon_hint": "growing_stairs",
+      "branch": "numbers_functions",
+      "layer": 4,
+      "status": "ready",
+      "requires": ["M6a"],
+      "bridges": [],
+      "unlocks_why": "Iterates function rules (+2, ×2, triangular dot staircases 1, 3, 6, 10) into sequences, skip-counting, and early induction.",
+      "symbols_introduced": ["iterated_rule", "growing_staircase", "nth_next_term"]
+    }
+  ],
+  "missing_analysis": [
+    {
+      "id": "F1",
+      "title_en": "Tilted Scales & Transitive Order (<, >)",
+      "gap_diagnosed": "The 16-sheet pack teaches equality (=) and non-equality (≠) on M1a and balanced equations on M3a–M3b, but never introduces strict order (<, >) or transitivity (A > B > C ⇒ A > C).",
+      "what_gets_richer": "Completes the relational triad (=, ≠, <, >) so balance scales unify equations and inequalities, and links directly to elevator order (M5a) and multi-scale deduction (M3b).",
+      "research_anchor": "Beast Academy 1A Ch.3 & 1C Ch.8 (Comparing & Weight) + Zvonkin (Transitivity & Relations).",
+      "suggested_ansa": "Three tilted scales forming a cyclic weight contradiction: △ > □, □ > ☆, ☆ > △ (impossible ordering!)."
+    },
+    {
+      "id": "F2",
+      "title_en": "Mirror Symmetry & Reflections",
+      "gap_diagnosed": "All existing spatial sheets (M2b, M7a, M7b) are purely discrete or topological; Euclidean geometry, reflection, and spatial invariance are completely absent.",
+      "what_gets_richer": "Gives a gifted 4yo an immediate Day-2 visual-spatial playground after M0, strengthening mental rotation and bilateral invariance before coordinate geometry.",
+      "research_anchor": "Zvonkin (Symmetry, Mirrors & Left/Right) + Beast Academy 1A Ch.2 (Shapes, Rotations & Reflections).",
+      "suggested_ansa": "Find a mirror line that folds an asymmetric pinwheel/S-tetromino onto itself (zero reflection axes exist!)."
+    },
+    {
+      "id": "F3",
+      "title_en": "Logic & Venn Sets (AND / NOT)",
+      "gap_diagnosed": "No sheet explicitly teaches formal Boolean set operations (intersection AND, complement NOT) or multi-attribute sorting despite using multi-attribute shapes throughout.",
+      "what_gets_richer": "Bridges M1a's single-set bijections to M6b's Cartesian attribute combinations and builds formal logical contradiction skills.",
+      "research_anchor": "Zvonkin (Classification, Properties & Idea Conflict) + Knowledge Space Theory (Sorting & Data Categorization).",
+      "suggested_ansa": "Place a shape into the overlap of 'Circles' AND 'Triangles' (mutually exclusive sets → empty intersection!)."
+    },
+    {
+      "id": "F4",
+      "title_en": "2D Grid Coordinates & Treasure Map",
+      "gap_diagnosed": "The pack has 1D vertical coordinates (M5a), 1D cyclic coordinates (M5b), and unindexed 2D square grids (M2b), missing the 2D Cartesian bridge (→, ↑) connecting number lines to 2D space.",
+      "what_gets_richer": "Unifies directional step counting (M5a) with 2D grid geometry (M2b) and introduces early algorithmic path thinking and Manhattan distance.",
+      "research_anchor": "Clements & Sarama Learning Trajectories (Spatial Mapping & Mental Number Line) + early turtle-geometry/CS.",
+      "suggested_ansa": "Reach a diagonally adjacent square (1,1) from (0,0) in exactly 1 orthogonal step (or 3 steps to an even-parity square!)."
+    },
+    {
+      "id": "F5",
+      "title_en": "Visual Subtraction & Missing Part (−)",
+      "gap_diagnosed": "Binary subtraction (−) is never taught explicitly: M0 teaches + and ×2, M3a crosses out dots silently, M5a uses − only as negative floor labels, and M6a Card 3 asks ?+2=7 implicitly.",
+      "what_gets_richer": "Closes the biggest arithmetic-to-algebra seam in the pack—making scale cancellation (M3a), inverse machines (M6a), and negative basement floors (M5a) click as one unified operation.",
+      "research_anchor": "Beast Academy 1B Ch.5–6 (Subtraction & Fact Families) + Math Academy prerequisite mastery.",
+      "suggested_ansa": "Take away 5 dots from a tray holding only 3 dots (3 − 5 impossible in dots → natural bridge to M5a's −2 basement!)."
+    },
+    {
+      "id": "F6",
+      "title_en": "Growing Sequences & Recursion",
+      "gap_diagnosed": "Only M6a Card 4 hints at pattern induction (+3 rule); there is no dedicated exploration of repeating patterns, growing staircases (1, 3, 6, 10), or iterated rules (recursion).",
+      "what_gets_richer": "Activates the KST Pattern-Algebra link, uniting M5b's periodic cycles, M6a's rule machines, and M4a's doubling powers (1, 2, 4, 8) into explicit sequence reasoning.",
+      "research_anchor": "Beast Academy 1C Ch.9 (Patterns) + KST Pattern-Algebra trajectory (skip-counting & algebraic generalization).",
+      "suggested_ansa": "A strictly increasing +2 sequence starting at 1 (1, 3, 5, 7, …) asked to land on 6 (skips every even number!)."
+    }
+  ]
+}

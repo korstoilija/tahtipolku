@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { getAllAncestors, getAncestorWeights, SKILL_MAP, SKILLS } from './curriculum';
 import {
+  computeCriticalityAdjustment,
   computeRetrievability,
   createLearnerProfile,
   getRecommendedDifficulty,
@@ -627,5 +628,270 @@ describe('Continuous Flow Engine & Adaptive Diagnostic', () => {
     expect(fallback.item.role).toBe('target');
     expect(fallback.item.scaffoldLevel).toBe(2);
     expect(fallback.item.difficulty).toBe(1);
+  });
+});
+
+describe('Criticality (Edge-of-Chaos) Engine, Live Challenge Bias & Surprise Scheduling', () => {
+  it('applies challengeBias (-1, 0, 1) with proper clamping in getRecommendedDifficulty & getRecommendedScaffoldLevel', () => {
+    const midProgress = {
+      skillId: 'm-add-10',
+      mastery: 0.4,
+      stabilityDays: 2,
+      lastReviewedAt: 1_700_000_000_000,
+      attempts: 2,
+      corrects: 2,
+      streak: 1,
+      fluentStreak: 1,
+      implicitCredit: 0,
+      avgResponseMs: 3200,
+    };
+
+    // Baseline (bias = 0 / omitted): difficulty 2, scaffold 1
+    expect(getRecommendedDifficulty(midProgress)).toBe(2);
+    expect(getRecommendedDifficulty(midProgress, 0)).toBe(2);
+    expect(getRecommendedScaffoldLevel(midProgress)).toBe(1);
+    expect(getRecommendedScaffoldLevel(midProgress, 0)).toBe(1);
+
+    // Harder (bias = +1): difficulty +1 (3), scaffold -1 (0)
+    expect(getRecommendedDifficulty(midProgress, 1)).toBe(3);
+    expect(getRecommendedScaffoldLevel(midProgress, 1)).toBe(0);
+
+    // Easier (bias = -1): difficulty -1 (1), scaffold +1 (2)
+    expect(getRecommendedDifficulty(midProgress, -1)).toBe(1);
+    expect(getRecommendedScaffoldLevel(midProgress, -1)).toBe(2);
+
+    // Clamping at boundaries for brand-new skill (base diff 1, base scaffold 2)
+    expect(getRecommendedDifficulty(undefined, -1)).toBe(1);
+    expect(getRecommendedScaffoldLevel(undefined, -1)).toBe(2);
+    expect(getRecommendedDifficulty(undefined, 1)).toBe(2);
+    expect(getRecommendedScaffoldLevel(undefined, 1)).toBe(1);
+
+    // Clamping at boundaries for high-streak skill (base diff 3, base scaffold 0)
+    const masteredProg = { ...midProgress, mastery: 0.9, streak: 3 };
+    expect(getRecommendedDifficulty(masteredProg, 1)).toBe(3);
+    expect(getRecommendedScaffoldLevel(masteredProg, 1)).toBe(0);
+    expect(getRecommendedDifficulty(masteredProg, -1)).toBe(2);
+    expect(getRecommendedScaffoldLevel(masteredProg, -1)).toBe(1);
+  });
+
+  it('targets the ~75-85% edge-of-chaos zone via computeCriticalityAdjustment', () => {
+    // Insufficient / neutral history -> 0
+    expect(computeCriticalityAdjustment([])).toBe(0);
+    expect(computeCriticalityAdjustment([true, true, true])).toBe(0);
+    expect(computeCriticalityAdjustment([true, false])).toBe(0);
+
+    // 75% mastery sweet spot (3 of last 4 clean) -> 0
+    expect(computeCriticalityAdjustment([true, true, false, true])).toBe(0);
+    expect(computeCriticalityAdjustment([false, false, true, true, true])).toBe(0);
+
+    // 4+ clean solves in a row (100% clean) -> +1 (push complexity UP!)
+    expect(computeCriticalityAdjustment([true, true, true, true])).toBe(1);
+    expect(computeCriticalityAdjustment([false, true, true, true, true])).toBe(1);
+
+    // Recent accuracy < 60% (2+ struggles in last 4) -> -1 (add supportive scaffolding)
+    expect(computeCriticalityAdjustment([true, false, true, false])).toBe(-1);
+    expect(computeCriticalityAdjustment([false, false])).toBe(-1);
+    expect(computeCriticalityAdjustment([true, false, false])).toBe(-1);
+    expect(computeCriticalityAdjustment([true, true, true, false, false])).toBe(-1);
+  });
+
+  it('schedules difficulty 3, scaffold 0, generative modality, and every-2nd-step stretch surprises under bias === 1', () => {
+    const now = 1_700_000_000_000;
+    const profile = createLearnerProfile('FireKid', '🔥', now);
+    profile.challengeBias = 1;
+
+    // Even step (stepIndex 0): primary target with difficulty 3, scaffold 0, generative modality
+    // Even if recentCleanFlags had struggles, explicit bias === 1 takes precedence!
+    const step0 = pickNextFlowItem(
+      profile,
+      {
+        domainFilter: 'math',
+        focusSkillId: 'm-subitize',
+        stepIndex: 0,
+        recentSkillIds: [],
+        recentModalities: [],
+        pendingRemediationSkillId: null,
+        consecutiveCleanSolves: 0,
+        recentCleanFlags: [false, false, false, false],
+      },
+      now
+    );
+    expect(step0.item.role).toBe('target');
+    expect(step0.item.difficulty).toBe(3);
+    expect(step0.item.scaffoldLevel).toBe(0);
+    expect(step0.item.preferredModality).toBe('write');
+
+    // Every 2nd step (stepIndex 1, 3): injects 1-tier-up stretch with isSurprise: true, diff 3, scaffold 0
+    const step1 = pickNextFlowItem(
+      profile,
+      {
+        domainFilter: 'math',
+        focusSkillId: 'm-subitize',
+        stepIndex: 1,
+        recentSkillIds: ['m-subitize'],
+        recentModalities: ['write'],
+        pendingRemediationSkillId: null,
+        consecutiveCleanSolves: 0,
+        challengeBias: 1,
+      },
+      now + 3000
+    );
+    expect(step1.item.role).toBe('stretch');
+    expect(step1.item.isSurprise).toBe(true);
+    expect(SKILL_MAP[step1.item.skillId].tier).toBe(2);
+    expect(step1.item.difficulty).toBe(3);
+    expect(step1.item.scaffoldLevel).toBe(0);
+
+    const step3 = pickNextFlowItem(
+      profile,
+      {
+        domainFilter: 'math',
+        focusSkillId: 'm-subitize',
+        stepIndex: 3,
+        recentSkillIds: ['m-subitize'],
+        recentModalities: ['write'],
+        pendingRemediationSkillId: null,
+        consecutiveCleanSolves: 0,
+        challengeBias: 1,
+      },
+      now + 6000
+    );
+    expect(step3.item.role).toBe('stretch');
+    expect(step3.item.isSurprise).toBe(true);
+    expect(step3.item.difficulty).toBe(3);
+    expect(step3.item.scaffoldLevel).toBe(0);
+  });
+
+  it('never injects stretch challenges and always serves difficulty 1, scaffold 2 concrete manipulatives under bias === -1', () => {
+    const now = 1_700_000_000_000;
+    const profile = createLearnerProfile('CalmKid', '🌱', now);
+
+    // Test across multiple steps including steps where stretch or escalation would normally trigger
+    for (const stepIndex of [0, 1, 2, 3, 5]) {
+      const nextMath = pickNextFlowItem(
+        profile,
+        {
+          domainFilter: 'math',
+          focusSkillId: 'm-subitize',
+          stepIndex,
+          recentSkillIds: ['m-subitize'],
+          recentModalities: ['recognize'],
+          pendingRemediationSkillId: null,
+          consecutiveCleanSolves: 5,
+          challengeBias: -1,
+          recentCleanFlags: [true, true, true, true],
+        },
+        now + stepIndex * 2000
+      );
+      expect(nextMath.item.role).not.toBe('stretch');
+      expect(nextMath.item.isSurprise).toBeFalsy();
+      expect(nextMath.item.difficulty).toBe(1);
+      expect(nextMath.item.scaffoldLevel).toBe(2);
+      expect(nextMath.item.preferredModality).toBe('manipulate');
+    }
+
+    // Reading in Easier mode avoids freehand write and serves gentle concrete recognition/blending
+    const nextReading = pickNextFlowItem(
+      profile,
+      {
+        domainFilter: 'reading',
+        focusSkillId: 'r-satpin',
+        stepIndex: 2,
+        recentSkillIds: ['r-satpin'],
+        recentModalities: ['recognize'],
+        pendingRemediationSkillId: null,
+        consecutiveCleanSolves: 4,
+        challengeBias: -1,
+      },
+      now + 12000
+    );
+    expect(nextReading.item.role).not.toBe('stretch');
+    expect(nextReading.item.difficulty).toBe(1);
+    expect(nextReading.item.scaffoldLevel).toBe(2);
+    expect(nextReading.item.preferredModality).toBe('recognize');
+  });
+
+  it('injects Surprise Wonder Twists in Auto mode (bias === 0) and reacts to criticality recentCleanFlags', () => {
+    const now = 1_700_000_000_000;
+    const profile = createLearnerProfile('AutoKid', '⭐', now);
+
+    // Auto mode (effectiveBias === 0), stepIndex 2 (2 % 5 === 2), cleanStreak 2 -> causal discovery surprise!
+    const readingSurprise = pickNextFlowItem(
+      profile,
+      {
+        domainFilter: 'reading',
+        focusSkillId: 'r-satpin',
+        stepIndex: 2,
+        recentSkillIds: ['r-satpin', 'r-satpin'],
+        recentModalities: ['recognize', 'write'],
+        pendingRemediationSkillId: null,
+        consecutiveCleanSolves: 2,
+        challengeBias: 0,
+        recentCleanFlags: [true, false, true, true], // 75% sweet spot -> criticality 0
+      },
+      now
+    );
+    expect(readingSurprise.item.isSurprise).toBe(true);
+    expect(readingSurprise.item.preferredModality).toBe('blend');
+
+    const mathSurprise = pickNextFlowItem(
+      profile,
+      {
+        domainFilter: 'math',
+        focusSkillId: 'm-add-10',
+        stepIndex: 7, // 7 % 5 === 2
+        recentSkillIds: ['m-add-10'],
+        recentModalities: ['build'],
+        pendingRemediationSkillId: null,
+        consecutiveCleanSolves: 2,
+        challengeBias: 0,
+        recentCleanFlags: [true, false, true, true],
+      },
+      now + 4000
+    );
+    expect(mathSurprise.item.isSurprise).toBe(true);
+    expect(mathSurprise.item.preferredModality).toBe('manipulate');
+
+    // Auto mode + 4 consecutive clean flags in recentCleanFlags -> criticality +1 triggers stretch on odd step!
+    const autoCriticalityUp = pickNextFlowItem(
+      profile,
+      {
+        domainFilter: 'math',
+        focusSkillId: 'm-subitize',
+        stepIndex: 1,
+        recentSkillIds: ['m-subitize'],
+        recentModalities: ['recognize'],
+        pendingRemediationSkillId: null,
+        consecutiveCleanSolves: 1,
+        challengeBias: 0,
+        recentCleanFlags: [true, true, true, true],
+      },
+      now + 8000
+    );
+    expect(autoCriticalityUp.item.role).toBe('stretch');
+    expect(autoCriticalityUp.item.isSurprise).toBe(true);
+    expect(autoCriticalityUp.item.difficulty).toBe(3);
+    expect(autoCriticalityUp.item.scaffoldLevel).toBe(0);
+
+    // Auto mode + struggling recentCleanFlags -> criticality -1 softens to diff 1, scaffold 2, no stretch
+    const autoCriticalityDown = pickNextFlowItem(
+      profile,
+      {
+        domainFilter: 'math',
+        focusSkillId: 'm-subitize',
+        stepIndex: 2,
+        recentSkillIds: ['m-subitize'],
+        recentModalities: ['write'],
+        pendingRemediationSkillId: null,
+        consecutiveCleanSolves: 3,
+        challengeBias: 0,
+        recentCleanFlags: [true, false, false, true],
+      },
+      now + 12000
+    );
+    expect(autoCriticalityDown.item.role).toBe('target');
+    expect(autoCriticalityDown.item.difficulty).toBe(1);
+    expect(autoCriticalityDown.item.scaffoldLevel).toBe(2);
+    expect(autoCriticalityDown.item.preferredModality).toBe('manipulate');
   });
 });

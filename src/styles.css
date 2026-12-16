@@ -96,6 +96,7 @@ button:disabled {
 /* ---------- Continuous Flow Ribbon & Auto-Celebration ---------- */
 .flow-skill-pill {
   flex: 1;
+  min-width: 0;
   max-width: 340px;
   display: flex;
   align-items: center;
@@ -1774,9 +1775,126 @@ button:disabled {
   align-items: flex-end;
   justify-content: space-between;
   gap: 10px;
+  transform-origin: 50% 100%;
+  transition: transform 0.46s cubic-bezier(0.34, 1.56, 0.64, 1);
+  will-change: transform;
 }
 
-.scale-pan { flex: 1; display: flex; flex-direction: column; align-items: center; }
+.scale-beam.is-balanced {
+  transform: rotate(0deg);
+}
+
+.scale-beam.is-tilted-right {
+  transform: rotate(7.5deg);
+}
+
+.scale-beam.is-tilted-left {
+  transform: rotate(-7.5deg);
+}
+
+.scale-beam.is-balance-flash .pan-plate {
+  background: linear-gradient(90deg, #059669, #34d399, #a7f3d0, #34d399, #059669);
+  box-shadow: 0 0 18px rgba(52, 211, 153, 0.72);
+}
+
+.scale-pan {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.scale-pan-btn {
+  background: transparent;
+  padding: 6px 8px 4px;
+  border-radius: 22px;
+  border: 2px solid transparent;
+  transition:
+    border-color 0.22s ease,
+    background 0.22s ease,
+    box-shadow 0.22s ease,
+    transform 0.16s ease;
+}
+
+.scale-pan-btn:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+.scale-pan-btn.is-tappable {
+  cursor: pointer;
+  border-color: rgba(92, 225, 230, 0.26);
+  background: rgba(92, 225, 230, 0.05);
+}
+
+.scale-pan-btn.is-tappable:hover:not(:disabled) {
+  border-color: var(--cyan);
+  background: rgba(92, 225, 230, 0.13);
+  box-shadow: 0 0 20px rgba(92, 225, 230, 0.28);
+}
+
+.scale-pan-btn.is-ready-tap {
+  border-color: rgba(92, 225, 230, 0.48);
+  box-shadow: 0 0 16px rgba(92, 225, 230, 0.2);
+}
+
+.scale-pan-btn.is-invite-tap {
+  border-color: rgba(255, 209, 102, 0.78);
+  background: rgba(255, 209, 102, 0.1);
+  animation: scalePanInvite 1.5s ease-in-out infinite;
+}
+
+@keyframes scalePanInvite {
+  0%, 100% {
+    box-shadow: 0 0 10px rgba(255, 209, 102, 0.24);
+  }
+  50% {
+    box-shadow: 0 0 24px rgba(255, 209, 102, 0.62);
+  }
+}
+
+.unit-gem.is-tappable {
+  filter: drop-shadow(0 0 8px rgba(255, 209, 102, 0.55));
+  transition: transform 0.15s ease;
+}
+
+.scale-pan-btn.is-tappable:hover .unit-gem.is-tappable {
+  transform: scale(1.12);
+}
+
+.scale-eq-sym.is-tilted {
+  color: var(--violet);
+}
+
+.scale-eq.is-tilted {
+  color: var(--violet);
+}
+
+.scale-eq.is-balance-flash {
+  color: var(--emerald);
+  transform: scale(1.22);
+  filter: drop-shadow(0 0 14px rgba(52, 211, 153, 0.75));
+  transition: transform 0.22s ease, color 0.22s ease;
+}
+
+.scale-peel-btn,
+.scale-split-btn {
+  min-width: 96px;
+}
+
+.scale-peel-btn.is-invite-btn,
+.scale-split-btn.is-invite-btn {
+  border-color: var(--gold);
+  background: linear-gradient(180deg, rgba(255, 209, 102, 0.22) 0%, rgba(28, 40, 78, 0.96) 100%);
+  color: #fffbeb;
+  box-shadow: 0 0 18px rgba(255, 209, 102, 0.42);
+  animation: scalePanInvite 1.5s ease-in-out infinite;
+}
+
+.scale-choices.is-locked-choices {
+  opacity: 0.44;
+  transition: opacity 0.25s ease;
+}
 
 .pan-items {
   min-height: 78px;
@@ -4986,6 +5104,645 @@ button:disabled {
 }
 
 /* =========================================================================
+   PHASE 3: STARLIGHT PARTICLES, LIVE CHALLENGE DIAL, SURPRISE PILL,
+   WORD SPINNER, RULE MACHINE & WRITING STARLIGHT PEN TIP
+   ========================================================================= */
+
+/* ---------- Full-Viewport 60fps Starlight Particle Overlay ---------- */
+.starlight-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 45;
+}
+
+/* ---------- Live Easier / Adaptive / Harder Challenge Dial (🌱 | ⭐ | 🔥) ---------- */
+.challenge-dial {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--surface-recessed);
+  border: 1.5px solid var(--border-recessed);
+  box-shadow: var(--shadow-recessed);
+  flex-shrink: 0;
+}
+
+.challenge-dial-btn {
+  width: 38px;
+  height: 34px;
+  border-radius: 999px;
+  background: transparent;
+  border: 1.5px solid transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.05rem;
+  line-height: 1;
+  opacity: 0.58;
+  transition:
+    transform 0.16s ease,
+    opacity 0.18s ease,
+    background 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.challenge-dial-btn:hover:not(:disabled) {
+  opacity: 0.94;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.challenge-dial-btn.is-active {
+  opacity: 1;
+  transform: scale(1.04);
+}
+
+.challenge-dial-btn.bias-easy.is-active {
+  background: var(--emerald-soft);
+  border-color: rgba(52, 211, 153, 0.75);
+  box-shadow: 0 0 14px rgba(52, 211, 153, 0.36);
+}
+
+.challenge-dial-btn.bias-auto.is-active {
+  background: var(--gold-soft);
+  border-color: rgba(255, 209, 102, 0.78);
+  box-shadow: 0 0 14px rgba(255, 209, 102, 0.38);
+}
+
+.challenge-dial-btn.bias-hard.is-active {
+  background: linear-gradient(135deg, rgba(255, 138, 76, 0.34), rgba(255, 209, 102, 0.24));
+  border-color: rgba(255, 169, 77, 0.84);
+  box-shadow: 0 0 16px rgba(255, 138, 76, 0.45);
+}
+
+/* ---------- Surprise Wonder Twist Golden Shimmer Pill ---------- */
+.flow-surprise-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 15px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 209, 102, 0.2) 0%,
+    rgba(167, 139, 250, 0.24) 50%,
+    rgba(255, 209, 102, 0.2) 100%
+  );
+  background-size: 200% 100%;
+  border: 1.5px solid rgba(255, 209, 102, 0.68);
+  color: var(--gold);
+  font-size: 0.84rem;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  box-shadow: 0 0 18px rgba(255, 209, 102, 0.26);
+  animation: surpriseShimmer 2.8s linear infinite;
+}
+
+@keyframes surpriseShimmer {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
+
+/* ---------- Writing Canvas Starlight Pen Tip & Sparkles ---------- */
+.writing-ink.is-sparkle {
+  stroke: var(--emerald);
+  filter: drop-shadow(0 0 12px rgba(52, 211, 153, 0.92));
+}
+
+.writing-pen-tip {
+  pointer-events: none;
+}
+
+.writing-pen-tip-halo {
+  fill: rgba(255, 209, 102, 0.26);
+  animation: penTipPulse 0.85s ease-in-out infinite;
+}
+
+.writing-pen-tip-core {
+  fill: #fffbeb;
+  filter: drop-shadow(0 0 8px rgba(255, 209, 102, 0.95));
+}
+
+.writing-pen-tip-star {
+  fill: var(--gold);
+  filter: drop-shadow(0 0 7px rgba(92, 225, 230, 0.85));
+  animation: penStarSpin 1.8s linear infinite;
+}
+
+@keyframes penTipPulse {
+  0%, 100% { opacity: 0.55; transform: scale(0.92); }
+  50% { opacity: 1; transform: scale(1.14); }
+}
+
+@keyframes penStarSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.writing-pass-sparkle {
+  fill: #fffbeb;
+  filter: drop-shadow(0 0 8px rgba(52, 211, 153, 0.9));
+  pointer-events: none;
+  animation: passSparkleTwinkle 0.68s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes passSparkleTwinkle {
+  0% { opacity: 0; transform: scale(0.2) rotate(-30deg); }
+  45% { opacity: 1; transform: scale(1.25) rotate(12deg); }
+  100% { opacity: 0.85; transform: scale(0.95) rotate(24deg); }
+}
+
+/* ---------- Word Spinner (Montessori Combinatorial Onset-Rime Wheel) ---------- */
+.word-spinner-stage {
+  gap: clamp(12px, 2vh, 18px);
+}
+
+.word-spinner-target {
+  padding: 14px 30px;
+}
+
+.word-spinner-machine {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 32px;
+  background: var(--surface-recessed);
+  border: 2px solid var(--border-recessed);
+  box-shadow: var(--shadow-recessed);
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.word-spinner-machine.is-solved {
+  border-color: var(--emerald);
+  box-shadow:
+    var(--shadow-recessed),
+    0 0 30px rgba(52, 211, 153, 0.42);
+}
+
+.spinner-wheel-btn {
+  width: 96px;
+  min-height: 126px;
+  padding: 8px 6px;
+  border-radius: 26px;
+  background: var(--surface-tactile);
+  border: 2.5px solid var(--cyan);
+  box-shadow:
+    var(--shadow-tactile),
+    0 0 22px rgba(92, 225, 230, 0.28);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+  position: relative;
+  overflow: hidden;
+}
+
+.spinner-wheel-btn:hover:not(:disabled) {
+  border-color: #a5f3fc;
+  box-shadow: var(--shadow-tactile-hover);
+  transform: translateY(-2px);
+}
+
+.spinner-wheel-btn:active:not(:disabled) {
+  box-shadow: var(--shadow-tactile-active);
+}
+
+.spinner-wheel-btn.is-match,
+.spinner-wheel-btn.is-match:disabled {
+  opacity: 1;
+  border-color: var(--emerald);
+  background: linear-gradient(180deg, rgba(52, 211, 153, 0.28) 0%, rgba(16, 62, 52, 0.94) 100%);
+  box-shadow: 0 0 28px rgba(52, 211, 153, 0.55);
+}
+
+.spinner-wheel-arrow {
+  font-size: 0.65rem;
+  line-height: 1;
+  color: rgba(92, 225, 230, 0.75);
+}
+
+.spinner-wheel-peek {
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--text-muted);
+  opacity: 0.4;
+}
+
+.spinner-wheel-current {
+  font-size: 3rem;
+  font-weight: 900;
+  line-height: 1.02;
+  color: var(--cyan);
+  text-shadow: 0 0 18px rgba(92, 225, 230, 0.52);
+}
+
+.spinner-wheel-btn.is-spinning .spinner-wheel-current {
+  animation: spinnerRoll 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.spinner-wheel-btn.is-match .spinner-wheel-current {
+  color: #ecfdf5;
+  text-shadow: 0 0 18px rgba(52, 211, 153, 0.78);
+}
+
+@keyframes spinnerRoll {
+  0% { transform: translateY(-16px) scale(0.84); opacity: 0.35; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+
+.spinner-rime-tile {
+  min-width: 132px;
+  height: 102px;
+  padding: 0 24px;
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 2px solid var(--border-tactile);
+  box-shadow: var(--shadow-recessed);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2.8rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  color: var(--gold);
+  transition: border-color 0.25s ease, background 0.25s ease, color 0.25s ease;
+}
+
+.spinner-rime-tile.is-match {
+  border-color: var(--emerald);
+  background: var(--emerald-soft);
+  color: #ecfdf5;
+}
+
+.spinner-meaning-stage {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-width: 210px;
+  padding: 12px 24px;
+  border-radius: 999px;
+  background: var(--surface-tactile);
+  border: 2px solid var(--border-tactile);
+  box-shadow: var(--shadow-tactile);
+  transition:
+    transform 0.2s ease,
+    border-color 0.22s ease,
+    box-shadow 0.22s ease,
+    background 0.22s ease;
+}
+
+.spinner-meaning-stage:hover:not(:disabled) {
+  border-color: var(--cyan);
+  box-shadow: var(--shadow-tactile-hover);
+}
+
+.spinner-meaning-stage.is-morphing {
+  transform: scale(1.06);
+  border-color: var(--cyan);
+}
+
+.spinner-meaning-stage.is-match {
+  border-color: var(--emerald);
+  background: rgba(16, 62, 52, 0.92);
+  box-shadow: 0 0 26px rgba(52, 211, 153, 0.5);
+  transform: scale(1.05);
+}
+
+.spinner-meaning-emoji {
+  font-size: 2.2rem;
+  line-height: 1;
+}
+
+.spinner-meaning-word {
+  font-size: 1.65rem;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  color: var(--text-main);
+}
+
+.word-spinner-chips {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.word-spinner-chip {
+  min-width: 54px;
+  height: 54px;
+  padding: 0 14px;
+  border-radius: 18px;
+  background: var(--surface-tactile);
+  border: 2px solid var(--border-tactile);
+  box-shadow: var(--shadow-tactile);
+  font-size: 1.5rem;
+  font-weight: 900;
+  color: var(--text-main);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.word-spinner-chip:hover:not(:disabled) {
+  border-color: var(--cyan);
+  box-shadow: var(--shadow-tactile-hover);
+}
+
+.word-spinner-chip.is-active {
+  background: var(--cyan-soft);
+  border-color: var(--cyan);
+  color: #ffffff;
+  box-shadow: 0 0 18px rgba(92, 225, 230, 0.42);
+}
+
+.word-spinner-chip.is-match,
+.word-spinner-chip.is-match:disabled {
+  opacity: 1;
+  background: var(--emerald-soft);
+  border-color: var(--emerald);
+  color: #ecfdf5;
+  box-shadow: 0 0 18px rgba(52, 211, 153, 0.5);
+}
+
+/* ---------- Rule Machine (Feynman / Papert Input -> Output Discovery Machine) ---------- */
+.rule-machine-stage {
+  gap: clamp(10px, 1.9vh, 18px);
+}
+
+.rule-machine-inputs {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.rule-marble-btn {
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 28%, rgba(92, 225, 230, 0.34), rgba(22, 36, 74, 0.96) 72%);
+  border: 2px solid rgba(92, 225, 230, 0.65);
+  box-shadow: var(--shadow-tactile);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.45rem;
+  font-weight: 900;
+  color: #e0f9ff;
+}
+
+.rule-marble-btn:hover:not(:disabled) {
+  border-color: #a5f3fc;
+  box-shadow: var(--shadow-tactile-hover);
+  transform: translateY(-2px);
+}
+
+.rule-marble-btn.is-tested {
+  border-color: rgba(255, 209, 102, 0.56);
+  background: radial-gradient(circle at 32% 28%, rgba(255, 209, 102, 0.25), rgba(24, 34, 68, 0.96) 72%);
+  color: var(--gold);
+}
+
+.rule-marble-btn.is-active {
+  border-color: var(--gold);
+  box-shadow: 0 0 20px rgba(255, 209, 102, 0.5);
+  transform: scale(1.06);
+}
+
+.rule-marble-num {
+  line-height: 1;
+}
+
+.rule-machine-chassis {
+  width: min(460px, 100%);
+  display: grid;
+  grid-template-columns: 76px 1fr 76px;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 30px;
+  background: linear-gradient(180deg, rgba(28, 41, 82, 0.92) 0%, rgba(14, 22, 48, 0.96) 100%);
+  border: 2px solid var(--border-tactile);
+  box-shadow:
+    var(--shadow-tactile),
+    inset 0 0 26px rgba(92, 225, 230, 0.08);
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.rule-machine-chassis.is-churning {
+  border-color: var(--cyan);
+  box-shadow:
+    var(--shadow-tactile),
+    0 0 28px rgba(92, 225, 230, 0.38);
+}
+
+.rule-machine-chassis.is-solved {
+  border-color: var(--emerald);
+  box-shadow:
+    var(--shadow-tactile),
+    0 0 32px rgba(52, 211, 153, 0.46);
+}
+
+.rule-machine-funnel,
+.rule-machine-chute {
+  height: 68px;
+  border-radius: 20px;
+  background: var(--surface-recessed);
+  border: 1.5px solid var(--border-recessed);
+  box-shadow: var(--shadow-recessed);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rule-marble-token {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.45rem;
+  font-weight: 900;
+  transition: transform 0.22s ease, background 0.22s ease, box-shadow 0.22s ease;
+}
+
+.rule-marble-token.is-in {
+  background: var(--cyan-soft);
+  border: 2px solid var(--cyan);
+  color: var(--cyan);
+  box-shadow: 0 0 14px rgba(92, 225, 230, 0.34);
+}
+
+.rule-marble-token.is-out {
+  background: var(--gold-soft);
+  border: 2px solid var(--gold);
+  color: var(--gold);
+  box-shadow: 0 0 14px rgba(255, 209, 102, 0.36);
+}
+
+.rule-marble-token.is-pending {
+  opacity: 0.6;
+  transform: scale(0.88);
+  border-style: dashed;
+}
+
+.rule-marble-token.is-win {
+  background: var(--emerald-soft);
+  border-color: var(--emerald);
+  color: #ecfdf5;
+  box-shadow: 0 0 20px rgba(52, 211, 153, 0.65);
+  transform: scale(1.08);
+}
+
+.rule-machine-core {
+  position: relative;
+  height: 82px;
+  border-radius: 22px;
+  background: radial-gradient(circle at 50% 50%, rgba(167, 139, 250, 0.16), rgba(9, 14, 34, 0.78) 76%);
+  border: 1.5px solid rgba(167, 139, 250, 0.32);
+  box-shadow: var(--shadow-recessed);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.rule-gear {
+  position: absolute;
+  line-height: 1;
+  color: rgba(160, 188, 255, 0.26);
+  pointer-events: none;
+  transition: color 0.25s ease;
+}
+
+.rule-gear.is-primary {
+  font-size: 3.1rem;
+  left: 16%;
+  top: 4px;
+}
+
+.rule-gear.is-secondary {
+  font-size: 2.35rem;
+  right: 16%;
+  bottom: 4px;
+}
+
+.rule-gear.is-churning {
+  color: rgba(92, 225, 230, 0.72);
+}
+
+.rule-gear.is-primary.is-churning {
+  animation: ruleGearSpinCW 0.48s linear infinite;
+}
+
+.rule-gear.is-secondary.is-churning {
+  animation: ruleGearSpinCCW 0.48s linear infinite;
+}
+
+@keyframes ruleGearSpinCW {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes ruleGearSpinCCW {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+
+.rule-core-mystery {
+  position: relative;
+  z-index: 2;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--violet-soft);
+  border: 2px solid var(--violet);
+  color: #ede9fe;
+  font-size: 1.65rem;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 18px rgba(167, 139, 250, 0.42);
+}
+
+.rule-badge-reveal {
+  position: relative;
+  z-index: 2;
+  padding: 6px 18px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--emerald), #10b981);
+  color: #052e22;
+  font-size: 1.45rem;
+  font-weight: 900;
+  box-shadow: 0 0 22px rgba(52, 211, 153, 0.65);
+  animation: ruleBadgePop 0.28s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes ruleBadgePop {
+  from { opacity: 0; transform: scale(0.6); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.rule-log-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 38px;
+}
+
+.rule-log-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--surface-recessed);
+  border: 1.5px solid var(--border-recessed);
+  box-shadow: var(--shadow-recessed);
+  font-size: 1.05rem;
+  font-weight: 900;
+}
+
+.rule-log-chip.is-latest {
+  border-color: rgba(255, 209, 102, 0.62);
+  box-shadow: 0 0 14px rgba(255, 209, 102, 0.26);
+  animation: ruleBadgePop 0.22s ease both;
+}
+
+.rule-log-arrow {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.rule-mystery-pill {
+  padding: 8px 22px;
+  font-size: 1.55rem;
+}
+
+.rule-choices {
+  max-width: 480px;
+}
+
+.rule-choice-marble.is-win-pop:disabled {
+  opacity: 1;
+}
+
+/* =========================================================================
    RESPONSIVE BREAKPOINTS (iPad Portrait / Landscape & iPhone)
    ========================================================================= */
 @media (max-width: 899px) {
@@ -5026,6 +5783,98 @@ button:disabled {
 }
 
 @media (max-width: 640px) {
+  .quest-header.has-challenge-dial {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    row-gap: 8px;
+    column-gap: 8px;
+    align-items: center;
+  }
+
+  .quest-header.has-challenge-dial > :first-child {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .quest-header.has-challenge-dial .flow-skill-pill {
+    grid-column: 2;
+    grid-row: 1;
+    max-width: none;
+    width: 100%;
+    min-width: 0;
+    padding: 6px 10px;
+    gap: 6px;
+  }
+
+  .quest-header.has-challenge-dial .quest-voice-tools {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .quest-header.has-challenge-dial .challenge-dial {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-self: center;
+  }
+
+  .quest-header.has-challenge-dial .challenge-dial-btn {
+    width: 44px;
+    height: 34px;
+  }
+
+  .word-spinner-machine {
+    gap: 10px;
+    padding: 10px 12px;
+  }
+
+  .spinner-wheel-btn {
+    width: 84px;
+    min-height: 114px;
+  }
+
+  .spinner-wheel-current {
+    font-size: 2.55rem;
+  }
+
+  .spinner-rime-tile {
+    min-width: 112px;
+    height: 92px;
+    padding: 0 18px;
+    font-size: 2.35rem;
+  }
+
+  .spinner-meaning-stage {
+    min-width: 184px;
+    padding: 10px 18px;
+  }
+
+  .rule-machine-chassis {
+    grid-template-columns: 64px 1fr 64px;
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .rule-machine-funnel,
+  .rule-machine-chute {
+    height: 60px;
+  }
+
+  .rule-marble-token {
+    width: 44px;
+    height: 44px;
+    font-size: 1.25rem;
+  }
+
+  .rule-machine-core {
+    height: 72px;
+  }
+
+  .rule-marble-btn {
+    width: 52px;
+    height: 52px;
+    font-size: 1.3rem;
+  }
+
   .choice-grid.cols-4 { grid-template-columns: repeat(2, 1fr); }
   .ten-frame-grid { grid-template-columns: repeat(5, minmax(48px, 66px)); gap: 6px; }
   .pv-rack-board { grid-template-columns: 1fr; }
@@ -5227,6 +6076,26 @@ button:disabled {
 
   .dealer-basket {
     min-height: 108px;
+  }
+
+  .word-spinner-target {
+    padding: 10px 24px;
+  }
+
+  .spinner-wheel-btn {
+    min-height: 108px;
+  }
+
+  .spinner-rime-tile {
+    height: 88px;
+  }
+
+  .rule-machine-chassis {
+    padding: 10px 14px;
+  }
+
+  .rule-machine-core {
+    height: 70px;
   }
 
   .child-meadow {

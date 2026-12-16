@@ -918,115 +918,208 @@ export const FractionBarView: React.FC<BaseProps & { challenge: FractionBarChall
 };
 
 // =========================================================================
-// 9. BALANCE SCALE (DragonBox Algebra — Error-Correcting 1-Tap!)
+// 9. BALANCE SCALE (Physically Tilting Causal Algebra Scale!)
 // =========================================================================
 export const BalanceScaleView: React.FC<BaseProps & { challenge: BalanceScaleChallenge }> = ({
   challenge,
   soundEnabled,
+  scaffoldLevel,
   locked,
   onSolve,
 }) => {
   const [curCoef, setCurCoef] = useState(challenge.coef);
-  const [curLeftConst, setCurLeftConst] = useState(challenge.leftConst);
-  const [curRightConst, setCurRightConst] = useState(challenge.rightConst);
+  const [leftGems, setLeftGems] = useState(challenge.leftConst);
+  const [rightGems, setRightGems] = useState(challenge.rightConst);
+  const [balanceFlash, setBalanceFlash] = useState(false);
   const [wrongNums, setWrongNums] = useState<Set<number>>(() => new Set());
+  const flashTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     setCurCoef(challenge.coef);
-    setCurLeftConst(challenge.leftConst);
-    setCurRightConst(challenge.rightConst);
+    setLeftGems(challenge.leftConst);
+    setRightGems(challenge.rightConst);
+    setBalanceFlash(false);
     setWrongNums(new Set());
+    if (flashTimerRef.current) window.clearTimeout(flashTimerRef.current);
+    return () => {
+      if (flashTimerRef.current) window.clearTimeout(flashTimerRef.current);
+    };
   }, [challenge.id, challenge.coef, challenge.leftConst, challenge.rightConst]);
 
-  const canPeel = curLeftConst > 0 && curRightConst > 0;
-  const canSplit = curLeftConst === 0 && curCoef > 1 && curRightConst % curCoef === 0;
+  const leftWeight = curCoef * challenge.answer + leftGems;
+  const rightWeight = rightGems;
+  const weightDiff = rightWeight - leftWeight; // > 0 => right heavier (tilted right), < 0 => left heavier (tilted left)
+  const isBalanced = weightDiff === 0;
+  const tiltClass =
+    weightDiff > 0 ? 'is-tilted-right' : weightDiff < 0 ? 'is-tilted-left' : 'is-balanced';
+
+  const canPeelLeft = !locked && leftGems > 0;
+  const canPeelRight = !locked && rightGems > 0 && (weightDiff > 0 || leftGems > 0);
+  const canSplit =
+    !locked && isBalanced && leftGems === 0 && curCoef > 1 && rightGems % curCoef === 0;
+  const isIsolated = curCoef === 1 && leftGems === 0 && isBalanced;
+  const choicesUnlocked = isIsolated || scaffoldLevel === 0;
+
+  const triggerBalanceFlash = () => {
+    setBalanceFlash(true);
+    if (flashTimerRef.current) window.clearTimeout(flashTimerRef.current);
+    flashTimerRef.current = window.setTimeout(() => setBalanceFlash(false), 560);
+  };
+
+  const handlePeelLeft = () => {
+    if (!canPeelLeft) return;
+    const nextLeft = leftGems - 1;
+    const nextDiff = rightGems - (curCoef * challenge.answer + nextLeft);
+    setLeftGems(nextLeft);
+    if (nextDiff === 0) {
+      playPop(soundEnabled, 5);
+      triggerBalanceFlash();
+    } else {
+      playPop(soundEnabled, 2);
+    }
+  };
+
+  const handlePeelRight = () => {
+    if (!canPeelRight) return;
+    const nextRight = rightGems - 1;
+    const nextDiff = nextRight - (curCoef * challenge.answer + leftGems);
+    setRightGems(nextRight);
+    if (nextDiff === 0) {
+      playPop(soundEnabled, 5);
+      triggerBalanceFlash();
+    } else {
+      playPop(soundEnabled, 3);
+    }
+  };
+
+  const handleSplit = () => {
+    if (!canSplit) return;
+    playPop(soundEnabled, 6);
+    setRightGems((v) => v / curCoef);
+    setCurCoef(1);
+    triggerBalanceFlash();
+  };
+
   const eqLeft =
     curCoef === 1
-      ? curLeftConst > 0
-        ? `x + ${curLeftConst}`
+      ? leftGems > 0
+        ? `x + ${leftGems}`
         : 'x'
-      : curLeftConst > 0
-        ? `${curCoef}x + ${curLeftConst}`
+      : leftGems > 0
+        ? `${curCoef}x + ${leftGems}`
         : `${curCoef}x`;
+
+  const eqSymbol = isBalanced ? '=' : weightDiff > 0 ? '<' : '>';
 
   return (
     <div className="manipulative-stack">
-      <div className="equation-pill">
-        <span className="violet-text">{eqLeft}</span> ={' '}
-        <span className="gold-text">{curRightConst}</span>
+      <div className={`equation-pill ${balanceFlash ? 'is-win-pop' : ''}`}>
+        <span className="violet-text">{eqLeft}</span>{' '}
+        <span className={`scale-eq-sym ${!isBalanced ? 'is-tilted' : ''}`}>{eqSymbol}</span>{' '}
+        <span className="gold-text">{rightGems}</span>
       </div>
 
       <div className="scale-arena">
-        <div className="scale-beam">
-          <div className="scale-pan">
+        <div className={`scale-beam ${tiltClass} ${balanceFlash ? 'is-balance-flash' : ''}`}>
+          <button
+            type="button"
+            disabled={!canPeelLeft}
+            onClick={handlePeelLeft}
+            aria-label={`Vasen kuppi, poista yksi timantti (${leftGems} jäljellä)`}
+            className={`scale-pan scale-pan-btn is-left ${canPeelLeft ? 'is-tappable' : ''} ${
+              weightDiff < 0 && canPeelLeft ? 'is-invite-tap' : ''
+            } ${weightDiff === 0 && leftGems > 0 ? 'is-ready-tap' : ''}`}
+          >
             <div className="pan-items">
               {Array.from({ length: curCoef }, (_, i) => (
                 <span key={`x-${i}`} className="mystery-box">
                   x
                 </span>
               ))}
-              {Array.from({ length: Math.min(curLeftConst, 12) }, (_, i) => (
-                <span key={`l-${i}`} className="unit-gem">
+              {Array.from({ length: Math.min(leftGems, 12) }, (_, i) => (
+                <span key={`l-${i}`} className={`unit-gem ${canPeelLeft ? 'is-tappable' : ''}`}>
                   ◆
                 </span>
               ))}
             </div>
             <div className="pan-plate" />
+          </button>
+
+          <div
+            className={`scale-eq ${balanceFlash ? 'is-balance-flash' : ''} ${
+              !isBalanced ? 'is-tilted' : ''
+            }`}
+            aria-hidden="true"
+          >
+            {balanceFlash ? '⚖️' : eqSymbol}
           </div>
 
-          <div className="scale-eq">=</div>
-
-          <div className="scale-pan">
+          <button
+            type="button"
+            disabled={!canPeelRight}
+            onClick={handlePeelRight}
+            aria-label={`Oikea kuppi, poista yksi timantti (${rightGems} jäljellä)`}
+            className={`scale-pan scale-pan-btn is-right ${canPeelRight ? 'is-tappable' : ''} ${
+              weightDiff > 0 && canPeelRight ? 'is-invite-tap' : ''
+            }`}
+          >
             <div className="pan-items">
-              {curRightConst <= 15 ? (
-                Array.from({ length: curRightConst }, (_, i) => (
-                  <span key={`r-${i}`} className="unit-gem">
+              {rightGems <= 15 ? (
+                Array.from({ length: rightGems }, (_, i) => (
+                  <span
+                    key={`r-${i}`}
+                    className={`unit-gem ${canPeelRight ? 'is-tappable' : ''}`}
+                  >
                     ◆
                   </span>
                 ))
               ) : (
-                <span className="gem-big-pill">◆ × {curRightConst}</span>
+                <span className="gem-big-pill">◆ × {rightGems}</span>
               )}
             </div>
             <div className="pan-plate" />
-          </div>
+          </button>
         </div>
         <div className="scale-fulcrum">▲</div>
       </div>
 
       <div className="scale-actions">
-        {canPeel && (
+        {leftGems > 0 && (
           <button
             type="button"
-            className="btn-secondary"
-            disabled={locked}
-            onClick={() => {
-              playPop(soundEnabled, 4);
-              const take = curLeftConst;
-              setCurLeftConst(0);
-              setCurRightConst((v) => Math.max(0, v - take));
-            }}
+            className={`btn-secondary scale-peel-btn ${weightDiff < 0 ? 'is-invite-btn' : ''}`}
+            disabled={!canPeelLeft}
+            onClick={handlePeelLeft}
           >
-            − {curLeftConst} ◆
+            ← − 1 ◆
+          </button>
+        )}
+
+        {weightDiff > 0 && canPeelRight && (
+          <button
+            type="button"
+            className="btn-secondary scale-peel-btn is-invite-btn"
+            disabled={!canPeelRight}
+            onClick={handlePeelRight}
+          >
+            − 1 ◆ →
           </button>
         )}
 
         {challenge.coef > 1 && (
           <button
             type="button"
-            className="btn-secondary"
-            disabled={locked || !canSplit}
-            onClick={() => {
-              playPop(soundEnabled, 6);
-              setCurRightConst((v) => v / curCoef);
-              setCurCoef(1);
-            }}
+            className={`btn-secondary scale-split-btn ${canSplit ? 'is-invite-btn' : ''}`}
+            disabled={!canSplit}
+            onClick={handleSplit}
           >
             ÷ {curCoef}
           </button>
         )}
 
-        {(curLeftConst !== challenge.leftConst || curCoef !== challenge.coef) && (
+        {(leftGems !== challenge.leftConst ||
+          rightGems !== challenge.rightConst ||
+          curCoef !== challenge.coef) && (
           <button
             type="button"
             className="btn-ghost icon-only"
@@ -1034,8 +1127,9 @@ export const BalanceScaleView: React.FC<BaseProps & { challenge: BalanceScaleCha
             onClick={() => {
               playTap(soundEnabled);
               setCurCoef(challenge.coef);
-              setCurLeftConst(challenge.leftConst);
-              setCurRightConst(challenge.rightConst);
+              setLeftGems(challenge.leftConst);
+              setRightGems(challenge.rightConst);
+              setBalanceFlash(false);
             }}
             aria-label="Alusta"
           >
@@ -1044,16 +1138,21 @@ export const BalanceScaleView: React.FC<BaseProps & { challenge: BalanceScaleCha
         )}
       </div>
 
-      <div className="choice-grid cols-4">
+      <div
+        className={`choice-grid cols-4 scale-choices ${
+          !choicesUnlocked ? 'is-locked-choices' : ''
+        }`}
+      >
         {challenge.choices.map((n) => {
           const isWrong = wrongNums.has(n);
           return (
             <button
               key={n}
               type="button"
-              disabled={locked || isWrong}
+              disabled={locked || isWrong || !choicesUnlocked}
               className={`choice-tile big-number ${isWrong ? 'is-wrong-dim' : ''}`}
               onClick={() => {
+                if (!choicesUnlocked) return;
                 if (n === challenge.answer) {
                   onSolve({ mistakes: wrongNums.size });
                 } else {

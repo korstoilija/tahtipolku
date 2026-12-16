@@ -72,6 +72,10 @@ describe('100% Finnish Offline Audio Coverage, Grammar & Writing Audit', () => {
           spokenFields.push(ch.word, ...ch.syllables);
         } else if (ch.kind === 'sentence-decode') {
           spokenFields.push(ch.fullSentence, ...ch.words.map((w) => w.toLowerCase()));
+        } else if (ch.kind === 'word-spinner') {
+          spokenFields.push(ch.targetWord, ...Object.keys(ch.wordMeanings));
+        } else if (ch.kind === 'rule-machine') {
+          // spokenPrompt, hint, explanation are audited above
         }
 
         for (const text of spokenFields) {
@@ -105,6 +109,16 @@ describe('100% Finnish Offline Audio Coverage, Grammar & Writing Audit', () => {
           expect(ch.sequence.length).toBe(5);
           expect(ch.sequence[ch.missingIndex]).toBe(ch.answer);
           expect(ch.choices).toContain(ch.answer);
+        }
+        if (ch.kind === 'word-spinner') {
+          expect(ch.onsets.length).toBeGreaterThanOrEqual(2);
+          expect(`${ch.onsets[ch.initialIndex]}${ch.rime}`).not.toBe(ch.targetWord);
+          expect(ch.wordMeanings[ch.targetWord]).toBe(ch.targetEmoji);
+        }
+        if (ch.kind === 'rule-machine') {
+          expect(ch.examples.length).toBeGreaterThanOrEqual(3);
+          expect(ch.choices).toContain(ch.answer);
+          expect(ch.ruleBadge.length).toBeGreaterThan(0);
         }
       }
     }

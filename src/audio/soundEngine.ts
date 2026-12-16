@@ -351,6 +351,99 @@ export function playHop(enabled = true, hopIndex = 0): void {
   playTone(baseFreq * 2, 0.075, 0.005, 0.035, 'triangle');
 }
 
+/**
+ * Pentatonic Mastery Combo Chime:
+ * Steps smoothly up a C-major pentatonic scale (C5, D5, E5, G5, A5, C6, D6, E6)
+ * with warm marimba/bell harmonics so rhythmic mastery feels like playing a magical instrument.
+ */
+export function playComboSuccess(enabled = true, streak = 1): void {
+  if (!enabled) return;
+  const pentatonic = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51];
+  const clampedIdx = Math.max(0, Math.min(pentatonic.length - 1, Math.floor(Math.max(1, streak)) - 1));
+  const rootFreq = pentatonic[clampedIdx];
+
+  // Warm marimba fundamental
+  playTone(rootFreq, 0.28, 0, 0.125, 'sine');
+  // Delicate woody bell overtone
+  playTone(rootFreq * 2, 0.19, 0.012, 0.045, 'triangle');
+
+  // Rising harmonic sparkle when combo grows (streak >= 2)
+  if (streak >= 2) {
+    const nextIdx = Math.min(pentatonic.length - 1, clampedIdx + 1);
+    const shimmerFreq = nextIdx === clampedIdx ? rootFreq * 1.5 : pentatonic[nextIdx];
+    playTone(shimmerFreq, 0.32, 0.075, 0.085, 'sine');
+    if (streak >= 4) {
+      playTone(rootFreq * 2, 0.34, 0.14, 0.055, 'sine');
+    }
+  }
+}
+
+/**
+ * Crisp tactile Montessori wooden detent click for the Word Spinner cylinder.
+ */
+export function playWheelClick(enabled = true, stepIndex = 0): void {
+  if (!enabled) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  const now = ctx.currentTime;
+  const pitchOffsets = [0, 32, 64, 96, 56, 24];
+  const offset = pitchOffsets[Math.abs(stepIndex) % pitchOffsets.length];
+
+  // Tactile wooden detent knock
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(760 + offset, now);
+  osc.frequency.exponentialRampToValueAtTime(240 + offset * 0.4, now + 0.022);
+
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.exponentialRampToValueAtTime(0.11, now + 0.003);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.032);
+
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(now);
+  osc.stop(now + 0.04);
+
+  // Subtle crisp wooden rim ping
+  playTone(1180 + offset * 1.5, 0.025, 0.002, 0.035, 'sine');
+}
+
+/**
+ * Playful mechanical whirr-chime for the Rule Machine funnel & gears.
+ */
+export function playGearTurn(enabled = true): void {
+  if (!enabled) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  const now = ctx.currentTime;
+  // Three soft ascending mechanical gear ticks
+  const gearFreqs = [340, 420, 510];
+  gearFreqs.forEach((freq, i) => {
+    const t = now + i * 0.048;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq * 1.15, t);
+    osc.frequency.exponentialRampToValueAtTime(freq * 0.82, t + 0.034);
+
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(0.075, t + 0.005);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.042);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + 0.05);
+  });
+
+  // Playful output chime as the transformed number pops out
+  playTone(659.25, 0.16, 0.145, 0.075, 'sine');
+  playTone(880.0, 0.24, 0.205, 0.085, 'triangle');
+}
+
 export function stopSpeaking() {
   speechGeneration++;
   if (activeAbort) {

@@ -55,6 +55,7 @@ export function createLearnerProfile(
     pinnedNextSkillId: null,
     parentGateMathLock: false,
     recentlyMasteredIds: [],
+    challengeBias: 0,
   };
 }
 
@@ -395,23 +396,68 @@ export function recordAttempt(
 }
 
 export function getRecommendedScaffoldLevel(
-  progress: SkillProgress | undefined
+  progress: SkillProgress | undefined,
+  bias: -1 | 0 | 1 = 0
 ): ScaffoldLevel {
-  if (!progress) return 2;
-  if (progress.attempts === 0) {
-    return progress.inferredFromDiagnostic && progress.mastery >= 0.72 ? 0 : 2;
+  let base: ScaffoldLevel = 2;
+  if (!progress) {
+    base = 2;
+  } else if (progress.attempts === 0) {
+    base = progress.inferredFromDiagnostic && progress.mastery >= 0.72 ? 0 : 2;
+  } else if (progress.streak === 0) {
+    base = 2;
+  } else if (progress.streak >= 2 || progress.mastery >= 0.72) {
+    base = 0;
+  } else if (progress.streak >= 1) {
+    base = 1;
   }
-  if (progress.streak === 0) return 2;
-  if (progress.streak >= 2 || progress.mastery >= 0.72) return 0;
-  if (progress.streak >= 1) return 1;
-  return 2;
+
+  if (bias === 1) return Math.max(0, base - 1) as ScaffoldLevel;
+  if (bias === -1) return Math.min(2, base + 1) as ScaffoldLevel;
+  return base;
 }
 
 export function getRecommendedDifficulty(
-  progress: SkillProgress | undefined
+  progress: SkillProgress | undefined,
+  bias: -1 | 0 | 1 = 0
 ): 1 | 2 | 3 {
-  if (!progress) return 1;
-  if (progress.streak >= 2 || progress.mastery >= 0.65) return 3;
-  if (progress.streak >= 1 || progress.mastery >= 0.25) return 2;
-  return 1;
+  let base: 1 | 2 | 3 = 1;
+  if (!progress) {
+    base = 1;
+  } else if (progress.streak >= 2 || progress.mastery >= 0.65) {
+    base = 3;
+  } else if (progress.streak >= 1 || progress.mastery >= 0.25) {
+    base = 2;
+  }
+
+  if (bias === 1) return Math.min(3, base + 1) as 1 | 2 | 3;
+  if (bias === -1) return Math.max(1, base - 1) as 1 | 2 | 3;
+  return base;
+}
+
+/**
+ * Edge-of-Chaos Criticality Controller (~75–85% mastery zone):
+ * - Last 4+ solves 100% clean (>= 4 clean in a row) -> +1 (push complexity UP!)
+ * - Recent accuracy < 60% (e.g. 2+ struggles in the last 4 solves) -> -1 (add supportive scaffolding)
+ * - Otherwise -> 0 (sweet spot)
+ */
+export function computeCriticalityAdjustment(recentCleanFlags: boolean[]): -1 | 0 | 1 {
+  if (recentCleanFlags.length === 0) return 0;
+
+  const recentWindow = recentCleanFlags.slice(-4);
+
+  // 4+ consecutive clean solves -> learner is cruising at 100%, push complexity up
+  if (recentWindow.length >= 4 && recentWindow.every(Boolean)) {
+    return 1;
+  }
+
+  // Recent accuracy < 60% (at least 2 struggles in the recent window) -> lower pressure & scaffold
+  const cleanCount = recentWindow.filter(Boolean).length;
+  const struggleCount = recentWindow.length - cleanCount;
+  const accuracy = cleanCount / recentWindow.length;
+  if (recentWindow.length >= 2 && struggleCount >= 2 && accuracy < 0.6) {
+    return -1;
+  }
+
+  return 0;
 }

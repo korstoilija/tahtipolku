@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Lightbulb, Sparkles, Volume2 } from 'lucide-react';
 import {
+  playComboSuccess,
   playMasteryFanfare,
   playSuccess,
   playTap,
@@ -23,6 +24,7 @@ import type {
   Modality,
   QuestItem,
 } from '../engine/types';
+import { RuleMachineView, WordSpinnerView } from './manipulatives/CausalToys';
 import {
   PhonemeStretchView,
   SentenceDecodeView,
@@ -48,7 +50,19 @@ import {
   PhonicsBlendView,
   PhonicsBuildView,
 } from './manipulatives/ReadingManipulatives';
+import { StarlightParticles } from './manipulatives/StarlightParticles';
 import { WritingCanvasView } from './manipulatives/WritingCanvasView';
+
+const CHALLENGE_DIAL_OPTIONS: ReadonlyArray<{
+  value: -1 | 0 | 1;
+  icon: string;
+  label: string;
+  cls: string;
+}> = [
+  { value: -1, icon: '🌱', label: 'Helpompi', cls: 'bias-easy' },
+  { value: 0, icon: '⭐', label: 'Sopiva', cls: 'bias-auto' },
+  { value: 1, icon: '🔥', label: 'Vaikeampi', cls: 'bias-hard' },
+];
 
 interface FlowViewProps {
   domainFilter: DomainFilter;
@@ -84,6 +98,10 @@ function collectChallengeAudio(ch: Challenge): Array<string | undefined> {
     list.push(ch.word, ...ch.syllables);
   } else if (ch.kind === 'sentence-decode') {
     list.push(ch.fullSentence, ...ch.words.map((w) => w.toLowerCase()));
+  } else if (ch.kind === 'word-spinner') {
+    list.push(ch.targetWord, ...Object.keys(ch.wordMeanings));
+  } else if (ch.kind === 'rule-machine') {
+    list.push(ch.spokenPrompt, ch.hint, ch.explanation);
   }
   return list;
 }
@@ -110,6 +128,8 @@ export const FlowView: React.FC<FlowViewProps> = ({
     recentModalities: [],
     pendingRemediationSkillId: null,
     consecutiveCleanSolves: 0,
+    challengeBias: profile.challengeBias ?? 0,
+    recentCleanFlags: [],
   }));
 
   const [currentItem, setCurrentItem] = useState<QuestItem>(() => {
@@ -121,6 +141,8 @@ export const FlowView: React.FC<FlowViewProps> = ({
       recentModalities: [],
       pendingRemediationSkillId: null,
       consecutiveCleanSolves: 0,
+      challengeBias: profile.challengeBias ?? 0,
+      recentCleanFlags: [],
     });
     return first.item;
   });
@@ -135,6 +157,8 @@ export const FlowView: React.FC<FlowViewProps> = ({
 
   const [usedHint, setUsedHint] = useState(false);
   const [transitioning, setTransitioning] = useState(false);
+  const [burstKey, setBurstKey] = useState(0);
+  const [burstMastery, setBurstMastery] = useState(false);
   const [celebrationBanner, setCelebrationBanner] = useState<{
     text: string;
     isMastery: boolean;
@@ -156,6 +180,56 @@ export const FlowView: React.FC<FlowViewProps> = ({
     (profile.skills[currentItem.skillId]?.mastery ?? 0) * 100
   );
   const isStretch = currentItem.role === 'stretch' || currentItem.difficulty === 3;
+  const activeBias: -1 | 0 | 1 = profile.challengeBias ?? 0;
+
+  const handleSelectChallengeBias = (nextBias: -1 | 0 | 1) => {
+    unlockAudio();
+    playTap(profileRef.current.soundEnabled);
+    if (nextBias === activeBias && !transitioning) return;
+
+    clearAdvanceTimers();
+    stopSpeaking();
+
+    const updatedProfile: LearnerProfile = {
+      ...profileRef.current,
+      challengeBias: nextBias,
+    };
+    profileRef.current = updatedProfile;
+    onUpdateProfile(updatedProfile);
+
+    const nextCtxBase: FlowContext = {
+      ...flowCtx,
+      stepIndex: flowCtx.stepIndex + 1,
+      pendingRemediationSkillId: null,
+      challengeBias: nextBias,
+      recentCleanFlags: flowCtx.recentCleanFlags ?? [],
+    };
+
+    const picked = pickNextFlowItem(updatedProfile, nextCtxBase);
+    const nextChallenge = generateChallenge(
+      picked.item.skillId,
+      picked.item.difficulty,
+      picked.item.preferredModality,
+      {
+        avoidKeys: new Set(recentKeysRef.current),
+        confusionContrast: picked.item.confusionContrast,
+      }
+    );
+    recentKeysRef.current = [
+      ...recentKeysRef.current,
+      getChallengeTargetKey(nextChallenge),
+    ].slice(-6);
+
+    setTransitioning(false);
+    setUsedHint(false);
+    setCelebrationBanner(null);
+    setFlowCtx({
+      ...nextCtxBase,
+      focusSkillId: picked.nextFocusSkillId,
+    });
+    setCurrentItem(picked.item);
+    setChallenge(nextChallenge);
+  };
 
   useEffect(() => {
     itemStartTimeRef.current = Date.now();
@@ -210,9 +284,15 @@ export const FlowView: React.FC<FlowViewProps> = ({
     onUpdateProfile(result.profile);
 
     // Pre-pick next micro-task right away & warm its Finnish MP3s during celebration!
-    // Increment clean streak on first-try no-hint solves; reset to 0 on mistakes/hints
-    const nextConsecutiveCleanSolves =
-      meta.mistakes === 0 && !usedHint ? (flowCtx.consecutiveCleanSolves ?? 0) + 1 : 0;
+    // Increment clean streak & update Edge-of-Chaos criticality sliding window (last 6 solves)
+    const wasCleanSolve = meta.mistakes === 0 && !usedHint;
+    const nextConsecutiveCleanSolves = wasCleanSolve
+      ? (flowCtx.consecutiveCleanSolves ?? 0) + 1
+      : 0;
+    const nextRecentCleanFlags = [
+      ...(flowCtx.recentCleanFlags ?? []),
+      wasCleanSolve,
+    ].slice(-6);
 
     const nextCtxBase: FlowContext = {
       domainFilter: flowCtx.domainFilter,
@@ -222,6 +302,8 @@ export const FlowView: React.FC<FlowViewProps> = ({
       recentModalities: [...flowCtx.recentModalities, modality].slice(-6),
       pendingRemediationSkillId: result.weakestPrereqForRemediation,
       consecutiveCleanSolves: nextConsecutiveCleanSolves,
+      challengeBias: result.profile.challengeBias ?? 0,
+      recentCleanFlags: nextRecentCleanFlags,
     };
 
     const picked = pickNextFlowItem(result.profile, nextCtxBase);
@@ -275,6 +357,9 @@ export const FlowView: React.FC<FlowViewProps> = ({
       maybeAdvance();
     };
 
+    setBurstMastery(result.newlyMastered);
+    setBurstKey((k) => k + 1);
+
     const praise = randomFinnishPraise();
     if (result.newlyMastered) {
       playMasteryFanfare(result.profile.soundEnabled);
@@ -284,7 +369,7 @@ export const FlowView: React.FC<FlowViewProps> = ({
         isMastery: true,
       });
     } else if (meta.mistakes === 0 && !result.wasSpamGuess) {
-      playSuccess(result.profile.soundEnabled);
+      playComboSuccess(result.profile.soundEnabled, nextConsecutiveCleanSolves);
       speakText(praise, result.profile.voiceEnabled, 0.94, onSpeechDone);
       setCelebrationBanner({ text: praise, isMastery: false });
     } else {
@@ -305,8 +390,10 @@ export const FlowView: React.FC<FlowViewProps> = ({
 
   return (
     <div className="quest-container">
+      <StarlightParticles burstKey={burstKey} isMastery={burstMastery} />
+
       {/* Ultra-Clean Top Flow Ribbon */}
-      <header className="quest-header">
+      <header className="quest-header has-challenge-dial">
         <button
           type="button"
           className="btn-ghost icon-only"
@@ -349,6 +436,26 @@ export const FlowView: React.FC<FlowViewProps> = ({
           <span className="flow-star-count">★ {profile.totalStars}</span>
         </div>
 
+        {/* Live Easier / Adaptive / Harder Challenge Dial (🌱 | ⭐ | 🔥) */}
+        <div className="challenge-dial" role="group" aria-label="Vaikeustaso">
+          {CHALLENGE_DIAL_OPTIONS.map((opt) => {
+            const isActive = activeBias === opt.value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                className={`challenge-dial-btn ${opt.cls} ${isActive ? 'is-active' : ''}`}
+                onClick={() => handleSelectChallengeBias(opt.value)}
+                aria-label={opt.label}
+                aria-pressed={isActive}
+                title={opt.label}
+              >
+                <span aria-hidden="true">{opt.icon}</span>
+              </button>
+            );
+          })}
+        </div>
+
         <div className="quest-voice-tools">
           <button
             type="button"
@@ -381,6 +488,12 @@ export const FlowView: React.FC<FlowViewProps> = ({
       {/* Distraction-Free Stage */}
       <main className={`quest-stage ${transitioning ? 'is-gliding' : ''}`}>
         <div key={challenge.id} className="flow-stage-card challenge-enter">
+          {currentItem.isSurprise && (
+            <div className="flow-surprise-pill" aria-label="Yllätystehtävä">
+              <span aria-hidden="true">✨</span>
+              <span>Yllätys</span>
+            </div>
+          )}
           <h2 className="quest-prompt">{challenge.prompt}</h2>
 
           <div className="manipulative-host">
@@ -554,6 +667,24 @@ export const FlowView: React.FC<FlowViewProps> = ({
               soundEnabled={profile.soundEnabled}
               voiceEnabled={profile.voiceEnabled}
               scaffoldLevel={currentItem.scaffoldLevel}
+              locked={transitioning}
+              onSolve={handleSolve}
+            />
+          )}
+          {challenge.kind === 'word-spinner' && (
+            <WordSpinnerView
+              challenge={challenge}
+              soundEnabled={profile.soundEnabled}
+              voiceEnabled={profile.voiceEnabled}
+              locked={transitioning}
+              onSolve={handleSolve}
+            />
+          )}
+          {challenge.kind === 'rule-machine' && (
+            <RuleMachineView
+              challenge={challenge}
+              soundEnabled={profile.soundEnabled}
+              voiceEnabled={profile.voiceEnabled}
               locked={transitioning}
               onSolve={handleSolve}
             />

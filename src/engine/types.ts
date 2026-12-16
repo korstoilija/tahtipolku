@@ -95,6 +95,8 @@ export interface LearnerProfile {
   pinnedNextSkillId?: string | null;
   parentGateMathLock?: boolean;
   recentlyMasteredIds?: string[];
+  /** Live challenge difficulty bias: -1 = Easier (🌱), 0 = Adaptive (⭐), 1 = Harder (🔥) */
+  challengeBias?: -1 | 0 | 1;
 }
 
 export type ScaffoldLevel = 0 | 1 | 2;
@@ -110,6 +112,8 @@ export interface QuestItem {
   difficulty: 1 | 2 | 3;
   preferredModality?: Modality;
   confusionContrast?: { expected: string; distractor: string };
+  /** True when scheduled as an edge-of-chaos Surprise Wonder Twist or stretch jump */
+  isSurprise?: boolean;
 }
 
 export interface QuestSession {
@@ -153,7 +157,9 @@ export type Challenge =
   | SyllableSliceChallenge
   | SentenceDecodeChallenge
   | DivisionDealerChallenge
-  | SkipJumpChallenge;
+  | SkipJumpChallenge
+  | WordSpinnerChallenge
+  | RuleMachineChallenge;
 
 export interface BaseChallenge {
   id: string;
@@ -367,4 +373,30 @@ export interface SkipJumpChallenge extends BaseChallenge {
   missingIndex: number; // e.g. 2 (12 is missing)
   answer: number;
   choices: number[];
+}
+
+export interface WordSpinnerChallenge extends BaseChallenge {
+  kind: 'word-spinner';
+  /** Fixed rime / ending, e.g. 'alo' or 'ala' or 'ukka' */
+  rime: string;
+  /** Spin options for the onset letter, e.g. ['t', 'v', 'p', 'k'] */
+  onsets: string[];
+  /** Starting onset index (guaranteed !== target index) */
+  initialIndex: number;
+  /** Map of resulting full word -> emoji (e.g. { talo: '🏠', valo: '💡', palo: '🔥' }) */
+  wordMeanings: Record<string, string>;
+  targetWord: string;
+  targetEmoji: string;
+}
+
+export interface RuleMachineChallenge extends BaseChallenge {
+  kind: 'rule-machine';
+  /** Interactive example inputs the child can drop into the funnel to discover the rule */
+  examples: Array<{ input: number; output: number }>;
+  /** Mystery input to predict */
+  testInput: number;
+  answer: number;
+  choices: number[];
+  /** Human-readable Finnish rule reveal after solve, e.g. '+ 3' or '× 2' */
+  ruleBadge: string;
 }

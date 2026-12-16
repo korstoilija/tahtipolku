@@ -251,6 +251,23 @@ export const WritingCanvasView: React.FC<WritingCanvasProps> = ({
     }, evalDelayMs);
   };
 
+  const penTip =
+    activeStroke && activeStroke.length > 0
+      ? activeStroke[activeStroke.length - 1]
+      : null;
+
+  const passedSparkles = useMemo(() => {
+    if (!isTransitioning || strokes.length === 0) return [];
+    const pts: Point[] = [];
+    for (const st of strokes) {
+      if (st.length === 0) continue;
+      pts.push(st[0]);
+      if (st.length > 2) pts.push(st[Math.floor(st.length / 2)]);
+      if (st.length > 1) pts.push(st[st.length - 1]);
+    }
+    return pts.slice(0, 6);
+  }, [isTransitioning, strokes]);
+
   return (
     <div className="manipulative-stack">
       {/* Context badge: emoji + missing-letter word mask (e.g. 🐱 _ISSA) or model glyph */}
@@ -388,9 +405,40 @@ export const WritingCanvasView: React.FC<WritingCanvasProps> = ({
           )}
 
           {strokes.map((st, idx) => (
-            <path key={`s-${idx}`} d={toSvgPath(st)} className="writing-ink" />
+            <path
+              key={`s-${idx}`}
+              d={toSvgPath(st)}
+              className={`writing-ink ${isTransitioning ? 'is-sparkle' : ''}`}
+            />
           ))}
           {activeStroke && <path d={toSvgPath(activeStroke)} className="writing-ink live" />}
+
+          {/* Luminous animated star-tip orb following the pen while drawing */}
+          {penTip && (
+            <g
+              className="writing-pen-tip"
+              transform={`translate(${(penTip.x / 100) * SIZE}, ${(penTip.y / 100) * SIZE})`}
+            >
+              <circle r={16} className="writing-pen-tip-halo" />
+              <circle r={6.5} className="writing-pen-tip-core" />
+              <path
+                d="M 0 -12 L 2.8 -2.8 L 12 0 L 2.8 2.8 L 0 12 L -2.8 2.8 L -12 0 L -2.8 -2.8 Z"
+                className="writing-pen-tip-star"
+              />
+            </g>
+          )}
+
+          {/* Subtle starlight sparkles along passed strokes */}
+          {passedSparkles.map((pt, idx) => (
+            <g
+              key={`sp-${idx}`}
+              className="writing-pass-sparkle"
+              style={{ animationDelay: `${idx * 75}ms` }}
+              transform={`translate(${(pt.x / 100) * SIZE}, ${(pt.y / 100) * SIZE})`}
+            >
+              <path d="M 0 -9 L 2.2 -2.2 L 9 0 L 2.2 2.2 L 0 9 L -2.2 2.2 L -9 0 L -2.2 -2.2 Z" />
+            </g>
+          ))}
         </svg>
 
         {strokes.length > 0 && !isTransitioning && (

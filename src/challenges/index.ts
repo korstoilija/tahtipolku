@@ -50,6 +50,10 @@ export function getChallengeTargetKey(ch: Challenge): string {
       return `${ch.skillId}:div:${ch.dividend}/${ch.divisor}`;
     case 'skip-jump':
       return `${ch.skillId}:skip:${ch.step}:${ch.sequence.join(',')}:${ch.missingIndex}`;
+    case 'word-spinner':
+      return `${ch.skillId}:spin:${ch.targetWord}`;
+    case 'rule-machine':
+      return `${ch.skillId}:rule:${ch.ruleBadge}:${ch.testInput}`;
   }
 }
 

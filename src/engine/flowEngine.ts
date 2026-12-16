@@ -1,5 +1,6 @@
 import { getSkillsByDomain, SKILL_MAP } from './curriculum';
 import {
+  computeCriticalityAdjustment,
   computeRetrievability,
   getEffectiveNow,
   getRecommendedDifficulty,
@@ -30,6 +31,10 @@ export interface FlowContext {
   pendingRemediationSkillId: string | null;
   /** Consecutive clean first-try solves (drives anti-boredom difficulty & stretch escalation) */
   consecutiveCleanSolves?: number;
+  /** Optional live challenge bias override: -1 = Easier (🌱), 0 = Adaptive (⭐), 1 = Harder (🔥) */
+  challengeBias?: -1 | 0 | 1;
+  /** Sliding window of recent clean-first-try solve flags for Edge-of-Chaos criticality */
+  recentCleanFlags?: boolean[];
 }
 
 /**
@@ -176,6 +181,73 @@ function pickEscalatedModality(
 }
 
 /**
+ * Picks a calm, concrete visual manipulative modality for `effectiveBias === -1` (🌱 Easier),
+ * avoiding blank freehand writing or abstract drills so a tired 4-year-old feels immediate success.
+ */
+function pickSupportiveModality(skillId: string): Modality {
+  const node = SKILL_MAP[skillId];
+  if (node?.domain === 'math') {
+    return 'manipulate';
+  }
+  if (
+    skillId === 'r-cvc-blend' ||
+    skillId === 'r-digraphs' ||
+    skillId === 'r-blends' ||
+    skillId === 'r-magic-e' ||
+    skillId === 'r-vowel-teams' ||
+    skillId === 'r-r-controlled'
+  ) {
+    return 'blend';
+  }
+  if (
+    skillId === 'r-cvc-spell' ||
+    skillId === 'r-compounds' ||
+    skillId === 'r-prefixes' ||
+    skillId === 'r-suffixes' ||
+    skillId === 'r-roots'
+  ) {
+    return 'build';
+  }
+  return 'recognize';
+}
+
+/**
+ * Picks a surprise causal discovery modality:
+ * - Reading -> 'blend' (invites Word Spinner!)
+ * - Math -> 'manipulate' (invites Rule Machine!)
+ */
+function pickSurpriseCausalModality(skillId: string): Modality {
+  const node = SKILL_MAP[skillId];
+  return node?.domain === 'reading' ? 'blend' : 'manipulate';
+}
+
+function resolvePrimaryTargetSkillId(
+  profile: LearnerProfile,
+  ctx: FlowContext,
+  activeFocus: string | null,
+  nowMs: number
+): string {
+  if (activeFocus) return activeFocus;
+  if (ctx.domainFilter === 'all') {
+    const lastId = ctx.recentSkillIds[ctx.recentSkillIds.length - 1];
+    const lastDomain = lastId ? SKILL_MAP[lastId]?.domain : undefined;
+    // Switch domains every 2 steps in mixed mode so play feels rich & balanced
+    const prevTwoSameDomain =
+      ctx.recentSkillIds.length >= 2 &&
+      SKILL_MAP[ctx.recentSkillIds[ctx.recentSkillIds.length - 1]]?.domain ===
+        SKILL_MAP[ctx.recentSkillIds[ctx.recentSkillIds.length - 2]]?.domain;
+    const desiredDomain =
+      prevTwoSameDomain && lastDomain
+        ? lastDomain === 'math'
+          ? 'reading'
+          : 'math'
+        : lastDomain ?? 'reading';
+    return pickNextBestSkill(profile, desiredDomain, nowMs);
+  }
+  return pickNextBestSkill(profile, ctx.domainFilter, nowMs);
+}
+
+/**
  * Finds an exciting Stretch Frontier skill one tier ahead in the DAG whose prerequisites
  * are at least partially in progress or newly unlocked, so bright kids constantly taste
  * next-level material instead of getting stuck in easy drills.
@@ -299,10 +371,13 @@ export function pickNextFlowItem(
 
   const cleanStreak = ctx.consecutiveCleanSolves ?? 0;
 
-  // 2.5. Anti-Boredom Stretch Frontier Challenge:
-  // Every 3rd clean solve on a streak (consecutiveCleanSolves >= 3 && stepIndex % 3 === 2),
-  // inject a next-tier skill from the DAG so bright learners constantly taste exciting material!
-  if (cleanStreak >= 3 && ctx.stepIndex % 3 === 2) {
+  // Combine explicit live challenge bias with Edge-of-Chaos criticality controller.
+  // Explicit user bias (-1 or +1) always takes precedence over automatic criticality!
+  const explicitBias: -1 | 0 | 1 = ctx.challengeBias ?? profile.challengeBias ?? 0;
+  const criticalityBias: -1 | 0 | 1 = computeCriticalityAdjustment(ctx.recentCleanFlags ?? []);
+  const effectiveBias: -1 | 0 | 1 = explicitBias !== 0 ? explicitBias : criticalityBias;
+
+  const resolveAnchorSkillId = (): string => {
     const anchorDomain =
       ctx.domainFilter === 'all'
         ? (activeFocus ? SKILL_MAP[activeFocus]?.domain : undefined) ??
@@ -311,7 +386,20 @@ export function pickNextFlowItem(
             : undefined) ??
           'reading'
         : ctx.domainFilter;
-    const anchorSkillId = activeFocus ?? pickNextBestSkill(profile, anchorDomain, nowMs);
+    return activeFocus ?? pickNextBestSkill(profile, anchorDomain, nowMs);
+  };
+
+  // 2.5. Entropy & Surprise Scheduling (Criticality / Edge-of-Chaos):
+  // - effectiveBias === 1 (🔥 Harder): inject role:'stretch', isSurprise:true (1 tier up) every 2nd step
+  //   with difficulty 3, scaffoldLevel 0, and most generative modality!
+  // - effectiveBias === 0 (⭐ Auto) & stepIndex > 0 & cleanStreak >= 2:
+  //   inject an unpredictable Surprise Wonder Twist (isSurprise: true) on
+  //   (stepIndex % 5 === 2 || (cleanStreak >= 3 && stepIndex % 3 === 2)),
+  //   either pulling a 1-tier-up stretch skill OR rotating into a surprise causal discovery modality
+  //   ('blend' for word-spinner / 'manipulate' for rule-machine).
+  // - effectiveBias === -1 (🌱 Easier): NEVER inject stretch challenges!
+  if (effectiveBias === 1 && ctx.stepIndex % 2 === 1) {
+    const anchorSkillId = resolveAnchorSkillId();
     const stretchId = pickStretchSkill(profile, ctx.domainFilter, anchorSkillId, ctx.recentSkillIds);
     if (stretchId) {
       return {
@@ -319,13 +407,55 @@ export function pickNextFlowItem(
           id: `flow-str-${stretchId}-${ctx.stepIndex}-${Math.random().toString(36).slice(2, 5)}`,
           skillId: stretchId,
           role: 'stretch',
-          scaffoldLevel: 1,
-          difficulty: 2,
-          preferredModality: pickModalityForSkill(stretchId, profile, ctx.recentModalities),
+          scaffoldLevel: 0,
+          difficulty: 3,
+          preferredModality: pickEscalatedModality(stretchId, profile, ctx.recentModalities),
+          isSurprise: true,
         },
         nextFocusSkillId: activeFocus,
       };
     }
+  } else if (
+    effectiveBias === 0 &&
+    ctx.stepIndex > 0 &&
+    cleanStreak >= 2 &&
+    (ctx.stepIndex % 5 === 2 || (cleanStreak >= 3 && ctx.stepIndex % 3 === 2))
+  ) {
+    const preferStretch = cleanStreak >= 3 && ctx.stepIndex % 3 === 2;
+    if (preferStretch) {
+      const anchorSkillId = resolveAnchorSkillId();
+      const stretchId = pickStretchSkill(profile, ctx.domainFilter, anchorSkillId, ctx.recentSkillIds);
+      if (stretchId) {
+        return {
+          item: {
+            id: `flow-str-${stretchId}-${ctx.stepIndex}-${Math.random().toString(36).slice(2, 5)}`,
+            skillId: stretchId,
+            role: 'stretch',
+            scaffoldLevel: 1,
+            difficulty: 2,
+            preferredModality: pickModalityForSkill(stretchId, profile, ctx.recentModalities),
+            isSurprise: true,
+          },
+          nextFocusSkillId: activeFocus,
+        };
+      }
+    }
+
+    // Surprise causal discovery twist ('blend' for word-spinner / 'manipulate' for rule-machine)
+    const surpriseTargetId = resolvePrimaryTargetSkillId(profile, ctx, activeFocus, nowMs);
+    const surpriseProg = profile.skills[surpriseTargetId];
+    return {
+      item: {
+        id: `flow-sur-${surpriseTargetId}-${ctx.stepIndex}-${Math.random().toString(36).slice(2, 5)}`,
+        skillId: surpriseTargetId,
+        role: 'target',
+        scaffoldLevel: getRecommendedScaffoldLevel(surpriseProg, effectiveBias),
+        difficulty: Math.max(2, getRecommendedDifficulty(surpriseProg, effectiveBias)) as 1 | 2 | 3,
+        preferredModality: pickSurpriseCausalModality(surpriseTargetId),
+        isSurprise: true,
+      },
+      nextFocusSkillId: activeFocus,
+    };
   }
 
   // 3. Every 4th step (index 3, 7, 11...), weave in a FIRe-compressed due review or adjacent interleave
@@ -342,9 +472,24 @@ export function pickNextFlowItem(
           id: `flow-rev-${revId}-${ctx.stepIndex}-${Math.random().toString(36).slice(2, 5)}`,
           skillId: revId,
           role: 'review',
-          scaffoldLevel: getRecommendedScaffoldLevel(prog),
-          difficulty: getRecommendedDifficulty(prog),
-          preferredModality: pickModalityForSkill(revId, profile, ctx.recentModalities),
+          scaffoldLevel:
+            effectiveBias === -1
+              ? 2
+              : effectiveBias === 1
+                ? 0
+                : getRecommendedScaffoldLevel(prog, effectiveBias),
+          difficulty:
+            effectiveBias === -1
+              ? 1
+              : effectiveBias === 1
+                ? 3
+                : getRecommendedDifficulty(prog, effectiveBias),
+          preferredModality:
+            effectiveBias === -1
+              ? pickSupportiveModality(revId)
+              : effectiveBias === 1
+                ? pickEscalatedModality(revId, profile, ctx.recentModalities)
+                : pickModalityForSkill(revId, profile, ctx.recentModalities),
         },
         nextFocusSkillId: activeFocus,
       };
@@ -375,9 +520,19 @@ export function pickNextFlowItem(
           id: `flow-int-${pickId}-${ctx.stepIndex}-${Math.random().toString(36).slice(2, 5)}`,
           skillId: pickId,
           role: 'interleave',
-          scaffoldLevel: 0,
-          difficulty: getRecommendedDifficulty(prog),
-          preferredModality: pickModalityForSkill(pickId, profile, ctx.recentModalities),
+          scaffoldLevel: effectiveBias === -1 ? 2 : 0,
+          difficulty:
+            effectiveBias === -1
+              ? 1
+              : effectiveBias === 1
+                ? 3
+                : getRecommendedDifficulty(prog, effectiveBias),
+          preferredModality:
+            effectiveBias === -1
+              ? pickSupportiveModality(pickId)
+              : effectiveBias === 1
+                ? pickEscalatedModality(pickId, profile, ctx.recentModalities)
+                : pickModalityForSkill(pickId, profile, ctx.recentModalities),
         },
         nextFocusSkillId: activeFocus,
       };
@@ -385,42 +540,34 @@ export function pickNextFlowItem(
   }
 
   // 4. Primary Frontier / ZPD Skill (in 'all' mode, gently alternate Math & Reading frontiers!)
-  let targetId = activeFocus;
-  if (!targetId) {
-    if (ctx.domainFilter === 'all') {
-      const lastId = ctx.recentSkillIds[ctx.recentSkillIds.length - 1];
-      const lastDomain = lastId ? SKILL_MAP[lastId]?.domain : undefined;
-      // Switch domains every 2 steps in mixed mode so play feels rich & balanced
-      const prevTwoSameDomain =
-        ctx.recentSkillIds.length >= 2 &&
-        SKILL_MAP[ctx.recentSkillIds[ctx.recentSkillIds.length - 1]]?.domain ===
-          SKILL_MAP[ctx.recentSkillIds[ctx.recentSkillIds.length - 2]]?.domain;
-      const desiredDomain =
-        prevTwoSameDomain && lastDomain
-          ? lastDomain === 'math'
-            ? 'reading'
-            : 'math'
-          : lastDomain ?? 'reading';
-      targetId = pickNextBestSkill(profile, desiredDomain, nowMs);
-    } else {
-      targetId = pickNextBestSkill(profile, ctx.domainFilter, nowMs);
-    }
-  }
+  const targetId = resolvePrimaryTargetSkillId(profile, ctx, activeFocus, nowMs);
 
   const prog = profile.skills[targetId];
   const recentConfusion = (profile.confusions ?? []).find(
     (c) => c.skillId === targetId && c.count >= 1
   );
 
-  // Dynamic Anti-Boredom Escalation:
-  // When breezing through (2+ consecutive clean solves), jump straight to difficulty 3,
-  // scaffoldLevel 0 (zero crutches), and the skill's most generative modality!
-  const isEscalated = cleanStreak >= 2;
-  const scaffoldLevel = isEscalated ? 0 : getRecommendedScaffoldLevel(prog);
-  const difficulty = isEscalated ? 3 : getRecommendedDifficulty(prog);
-  const preferredModality = isEscalated
-    ? pickEscalatedModality(targetId, profile, ctx.recentModalities)
-    : pickModalityForSkill(targetId, profile, ctx.recentModalities);
+  // Bias & Anti-Boredom Calibration:
+  // - effectiveBias === -1 (🌱 Easier): always difficulty 1, scaffoldLevel 2, concrete visual manipulative
+  // - effectiveBias === 1 (🔥 Harder): always difficulty 3, scaffoldLevel 0, most generative modality
+  // - effectiveBias === 0 (⭐ Auto): escalate on cleanStreak >= 2, else recommended levels
+  let scaffoldLevel: 0 | 1 | 2;
+  let difficulty: 1 | 2 | 3;
+  let preferredModality: Modality;
+
+  if (effectiveBias === -1) {
+    scaffoldLevel = 2;
+    difficulty = 1;
+    preferredModality = pickSupportiveModality(targetId);
+  } else if (effectiveBias === 1 || cleanStreak >= 2) {
+    scaffoldLevel = 0;
+    difficulty = 3;
+    preferredModality = pickEscalatedModality(targetId, profile, ctx.recentModalities);
+  } else {
+    scaffoldLevel = getRecommendedScaffoldLevel(prog, effectiveBias);
+    difficulty = getRecommendedDifficulty(prog, effectiveBias);
+    preferredModality = pickModalityForSkill(targetId, profile, ctx.recentModalities);
+  }
 
   return {
     item: {

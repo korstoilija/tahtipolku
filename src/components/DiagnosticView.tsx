@@ -15,6 +15,7 @@ import {
   startDiagnostic,
 } from '../engine/scheduler';
 import type { Challenge, DiagnosticState, Domain, LearnerProfile } from '../engine/types';
+import { RuleMachineView, WordSpinnerView } from './manipulatives/CausalToys';
 import {
   PhonemeStretchView,
   SentenceDecodeView,
@@ -344,6 +345,24 @@ export const DiagnosticView: React.FC<DiagnosticViewProps> = ({
                 soundEnabled={profile.soundEnabled}
                 voiceEnabled={profile.voiceEnabled}
                 scaffoldLevel={1}
+                locked={false}
+                onSolve={handleSolve}
+              />
+            )}
+            {challenge.kind === 'word-spinner' && (
+              <WordSpinnerView
+                challenge={challenge}
+                soundEnabled={profile.soundEnabled}
+                voiceEnabled={profile.voiceEnabled}
+                locked={false}
+                onSolve={handleSolve}
+              />
+            )}
+            {challenge.kind === 'rule-machine' && (
+              <RuleMachineView
+                challenge={challenge}
+                soundEnabled={profile.soundEnabled}
+                voiceEnabled={profile.voiceEnabled}
                 locked={false}
                 onSolve={handleSolve}
               />

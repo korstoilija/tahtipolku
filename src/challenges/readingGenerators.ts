@@ -55,6 +55,49 @@ export const FI_RHYMES = [
   { target: { word: 'sieni', emoji: '🍄' }, match: { word: 'pieni', emoji: '🐜' }, distractors: [{ word: 'talo', emoji: '🏠' }, { word: 'koira', emoji: '🐶' }, { word: 'kakku', emoji: '🎂' }] },
 ];
 
+export interface WordSpinnerFamily {
+  rime: string;
+  onsets: string[];
+  wordMeanings: Record<string, string>;
+}
+
+export const WORD_SPINNER_FAMILIES: WordSpinnerFamily[] = [
+  { rime: 'alo', onsets: ['t', 'v', 'p'], wordMeanings: { talo: '🏠', valo: '💡', palo: '🔥' } },
+  { rime: 'ala', onsets: ['k', 'p'], wordMeanings: { kala: '🐟', pala: '🧩' } },
+  { rime: 'una', onsets: ['j', 'm'], wordMeanings: { juna: '🚂', muna: '🥚' } },
+  { rime: 'ukka', onsets: ['k', 's'], wordMeanings: { kukka: '🌸', sukka: '🧦' } },
+  { rime: 'ettu', onsets: ['k', 'l'], wordMeanings: { kettu: '🦊', lettu: '🥞' } },
+  { rime: 'ato', onsets: ['m', 'k'], wordMeanings: { mato: '🪱', kato: '👀' } },
+];
+
+export function makeWordSpinnerChallenge(skillId: string): Challenge {
+  const family = pick(WORD_SPINNER_FAMILIES);
+  const targetIdx = Math.floor(Math.random() * family.onsets.length);
+  const targetWord = `${family.onsets[targetIdx]}${family.rime}`;
+  const targetEmoji = family.wordMeanings[targetWord];
+  const otherIndices = family.onsets
+    .map((_, idx) => idx)
+    .filter((idx) => idx !== targetIdx);
+  const initialIndex = pick(otherIndices);
+
+  return {
+    id: uid(skillId),
+    skillId,
+    modality: 'blend',
+    kind: 'word-spinner',
+    rime: family.rime,
+    onsets: family.onsets,
+    initialIndex,
+    wordMeanings: family.wordMeanings,
+    targetWord,
+    targetEmoji,
+    prompt: 'Pyöritä oikea sana!',
+    spokenPrompt: `Pyöritä kirjainkiekkoa ja tee sana ${targetWord}!`,
+    hint: `${targetWord}!`,
+    explanation: `${targetWord}!`,
+  };
+}
+
 export const FI_FIRST_SOUNDS = [
   { letter: 'a', cueWord: 'auto', cueEmoji: '🚗', match: { word: 'aurinko', emoji: '☀️' }, distractors: [{ word: 'kissa', emoji: '🐱' }, { word: 'pallo', emoji: '⚽' }, { word: 'juna', emoji: '🚂' }] },
   { letter: 'k', cueWord: 'koira', cueEmoji: '🐶', match: { word: 'kissa', emoji: '🐱' }, distractors: [{ word: 'aurinko', emoji: '☀️' }, { word: 'sieni', emoji: '🍄' }, { word: 'vene', emoji: '⛵' }] },
@@ -729,6 +772,9 @@ export function generateReadingChallenge(
 ): Challenge {
   switch (skillId) {
     case 'r-rhymes': {
+      if (preferredModality === 'blend' || (difficulty >= 2 && Math.random() < 0.5)) {
+        return makeWordSpinnerChallenge(skillId);
+      }
       const item = pick(FI_RHYMES);
       const choices = shuffle([item.match, ...item.distractors.slice(0, 3)]).map((c) => ({
         id: c.word,
@@ -753,6 +799,9 @@ export function generateReadingChallenge(
     }
 
     case 'r-first-sound': {
+      if (preferredModality === 'blend') {
+        return makeWordSpinnerChallenge(skillId);
+      }
       const item = pick(FI_FIRST_SOUNDS);
       const choices = shuffle([item.match, ...item.distractors.slice(0, 3)]).map((c) => ({
         id: c.word,
@@ -804,6 +853,9 @@ export function generateReadingChallenge(
       return makeLetterSetChallenge(skillId, ['d', 'g', 'b', 'f', 'c', 'w'], difficulty, preferredModality, confusionContrast);
 
     case 'r-cvc-blend':
+      if (difficulty === 3 && Math.random() < 0.4) {
+        return makeWordSpinnerChallenge(skillId);
+      }
       return preferredModality === 'build'
         ? makeBuildFromPool(skillId, TWO_SYLLABLE_WORDS, ['sa', 'mi', 'ko', 'pu', 'li', 'no'])
         : makeBlendFromPool(skillId, TWO_SYLLABLE_WORDS, difficulty);

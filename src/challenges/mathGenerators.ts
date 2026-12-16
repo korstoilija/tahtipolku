@@ -779,24 +779,52 @@ export function generateMathChallenge(
 
     case 'm-patterns-func':
     default: {
-      const m = randInt(2, 4);
-      const c = randInt(1, 5);
-      const ins = [2, 3, 5];
-      const testIn = randInt(6, 9);
-      const ans = m * testIn + c;
-      const examples = ins.map((n) => `${n}→${m * n + c}`).join('  ');
-      const choices = uniqueNumberChoices(ans, 4, 5, 50);
+      let examples: Array<{ input: number; output: number }>;
+      let testInput: number;
+      let ans: number;
+      let choices: number[];
+      let ruleBadge: string;
+
+      if (difficulty === 1) {
+        const c = pick([2, 3, 5]);
+        const ins = [1, 2, 4];
+        testInput = randInt(5, 8);
+        ans = testInput + c;
+        examples = ins.map((input) => ({ input, output: input + c }));
+        choices = uniqueNumberChoices(ans, 4, 2, 20);
+        ruleBadge = `+ ${c}`;
+      } else if (difficulty === 2) {
+        const m = pick([2, 3]);
+        const ins = [1, 2, 3];
+        testInput = randInt(4, 6);
+        ans = m * testInput;
+        examples = ins.map((input) => ({ input, output: m * input }));
+        choices = uniqueNumberChoices(ans, 4, 4, 25);
+        ruleBadge = `× ${m}`;
+      } else {
+        const m = randInt(2, 4);
+        const c = randInt(1, 5);
+        const ins = [2, 3, 5];
+        testInput = randInt(6, 9);
+        ans = m * testInput + c;
+        examples = ins.map((input) => ({ input, output: m * input + c }));
+        choices = uniqueNumberChoices(ans, 4, 5, 50);
+        ruleBadge = `× ${m} + ${c}`;
+      }
+
       return {
         id: uid(skillId),
         skillId,
-        modality: 'recognize',
-        kind: 'choice',
-        visualBadge: `${examples}  |  ${testIn}→?`,
-        prompt: 'Mikä tulee ulos koneesta?',
-        spokenPrompt: 'Arvaa koneen salainen sääntö! Mikä luku tulee ulos?',
-        choices: choices.map((n) => ({ id: String(n), label: String(n) })),
-        answerId: String(ans),
-        hint: 'Katso kuinka paljon tulos kasvaa, kun sisään menevä luku kasvaa yhdellä.',
+        modality: 'manipulate',
+        kind: 'rule-machine',
+        examples,
+        testInput,
+        answer: ans,
+        choices,
+        ruleBadge,
+        prompt: 'Kokeile konetta ja arvaa!',
+        spokenPrompt: 'Pudota lukuja koneeseen ja arvaa salainen sääntö!',
+        hint: 'Paina vasemman puolen lukuja ja katso mitä kone tekee niille!',
         explanation: `Vastaus on ${ans}!`,
       };
     }

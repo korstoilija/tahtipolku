@@ -312,6 +312,14 @@ const PHRASES = [
   ...['kala', 'talo', 'juna', 'kissa', 'pallo', 'tuuli', 'uuni', 'saari', 'hiiri'].map(
     (w) => `Kirjoita sana ${w}!`
   ),
+
+  // Causal Discovery Toys: Word Spinner & Rule Machine
+  ...[
+    'talo', 'valo', 'palo', 'kala', 'pala', 'juna', 'muna',
+    'kukka', 'sukka', 'kettu', 'lettu', 'mato', 'kato',
+  ].map((w) => `Pyöritä kirjainkiekkoa ja tee sana ${w}!`),
+  'Pudota lukuja koneeseen ja arvaa salainen sääntö!',
+  'Paina vasemman puolen lukuja ja katso mitä kone tekee niille!',
 ];
 
 function keyFor(text) {
