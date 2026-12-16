@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tahtipolku-offline-v13';
+const CACHE_NAME = 'tahtipolku-offline-v14';
 
 const SHELL_PATHS = [
   '',

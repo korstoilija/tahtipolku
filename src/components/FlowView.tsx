@@ -1,15 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Lightbulb, Sparkles, Volume2 } from 'lucide-react';
+import { ArrowLeft, Volume2 } from 'lucide-react';
 import {
   playComboSuccess,
   playMasteryFanfare,
-  playPop,
   playSuccess,
   playTap,
-  playWoodTap,
   prefetchSpeech,
-  randomFinnishPraise,
-  setAmbientMusicEnabled,
   speakText,
   stopSpeaking,
   unlockAudio,
@@ -156,14 +152,9 @@ export const FlowView: React.FC<FlowViewProps> = ({
     )
   );
 
-  const [usedHint, setUsedHint] = useState(false);
   const [transitioning, setTransitioning] = useState(false);
   const [burstKey, setBurstKey] = useState(0);
   const [burstMastery, setBurstMastery] = useState(false);
-  const [celebrationBanner, setCelebrationBanner] = useState<{
-    text: string;
-    isMastery: boolean;
-  } | null>(null);
 
   const itemStartTimeRef = useRef<number>(Date.now());
   const advanceTimersRef = useRef<number[]>([]);
@@ -181,16 +172,11 @@ export const FlowView: React.FC<FlowViewProps> = ({
   const currentMasteryPct = Math.round(
     (profile.skills[currentItem.skillId]?.mastery ?? 0) * 100
   );
-  const isStretch = currentItem.role === 'stretch' || currentItem.difficulty === 3;
   const activeBias: -1 | 0 | 1 = profile.challengeBias ?? 0;
 
   const handleSelectChallengeBias = (nextBias: -1 | 0 | 1) => {
     unlockAudio();
-    if (nextBias === 1) {
-      playPop(profileRef.current.soundEnabled, 4);
-    } else {
-      playWoodTap(profileRef.current.soundEnabled, nextBias === -1 ? 1 : 3);
-    }
+    playTap(profileRef.current.soundEnabled);
     if (nextBias === activeBias && !transitioning) return;
 
     clearAdvanceTimers();
@@ -227,8 +213,6 @@ export const FlowView: React.FC<FlowViewProps> = ({
     ].slice(-6);
 
     setTransitioning(false);
-    setUsedHint(false);
-    setCelebrationBanner(null);
     setFlowCtx({
       ...nextCtxBase,
       focusSkillId: picked.nextFocusSkillId,
@@ -238,18 +222,28 @@ export const FlowView: React.FC<FlowViewProps> = ({
   };
 
   useEffect(() => {
-    setAmbientMusicEnabled(profile.soundEnabled);
-  }, [profile.soundEnabled]);
-
-  useEffect(() => {
     itemStartTimeRef.current = Date.now();
-    setUsedHint(false);
     setTransitioning(false);
-    setCelebrationBanner(null);
 
-    // Zero automatic voiceover on mount — only pre-warm touch-to-hear phonics for reading tasks
     if (isReadingTask && profileRef.current.voiceEnabled) {
       prefetchSpeech(collectChallengeAudio(challenge), true);
+      // For a 4-year-old who can't read instructions, speak ONLY the single crisp target word
+      // on audio-dependent word toys (never long robotic instruction essays!).
+      const singleWordCue =
+        challenge.kind === 'phoneme-stretch'
+          ? challenge.targetWord
+          : challenge.kind === 'word-spinner'
+            ? challenge.targetWord
+            : challenge.kind === 'phonics-build'
+              ? challenge.speakWord
+              : challenge.kind === 'syllable-drum' || challenge.kind === 'syllable-slice'
+                ? challenge.word
+                : challenge.kind === 'choice'
+                  ? challenge.audioWord
+                  : undefined;
+      if (singleWordCue) {
+        speakText(singleWordCue, true, 0.9);
+      }
     }
 
     return () => {
@@ -278,7 +272,7 @@ export const FlowView: React.FC<FlowViewProps> = ({
       correct: true,
       responseMs,
       scaffoldLevel: currentItem.scaffoldLevel,
-      usedHint,
+      usedHint: false,
       mistakesBeforeSolve: meta.mistakes,
       modality,
       confusion: meta.confusion,
@@ -286,9 +280,7 @@ export const FlowView: React.FC<FlowViewProps> = ({
 
     onUpdateProfile(result.profile);
 
-    // Pre-pick next micro-task right away & warm its Finnish MP3s during celebration!
-    // Increment clean streak & update Edge-of-Chaos criticality sliding window (last 6 solves)
-    const wasCleanSolve = meta.mistakes === 0 && !usedHint;
+    const wasCleanSolve = meta.mistakes === 0;
     const nextConsecutiveCleanSolves = wasCleanSolve
       ? (flowCtx.consecutiveCleanSolves ?? 0) + 1
       : 0;
@@ -332,23 +324,15 @@ export const FlowView: React.FC<FlowViewProps> = ({
     setBurstMastery(result.newlyMastered);
     setBurstKey((k) => k + 1);
 
-    // Pure musical Pok Pok feedback — zero spoken praise or speech-wait lag!
     if (result.newlyMastered) {
       playMasteryFanfare(result.profile.soundEnabled);
-      setCelebrationBanner({
-        text: `★ ${currentSkill?.title ?? 'Uusi tähti'}!`,
-        isMastery: true,
-      });
     } else if (meta.mistakes === 0 && !result.wasSpamGuess) {
       playComboSuccess(result.profile.soundEnabled, nextConsecutiveCleanSolves);
-      setCelebrationBanner({ text: randomFinnishPraise(), isMastery: false });
     } else {
-      // Solved after error-correction: warm musical bloom without fanfare inflation
       playSuccess(result.profile.soundEnabled);
-      setCelebrationBanner({ text: challenge.explanation, isMastery: false });
     }
 
-    const advanceDelayMs = result.newlyMastered ? 1250 : 650;
+    const advanceDelayMs = result.newlyMastered ? 980 : 540;
     advanceTimersRef.current.push(
       window.setTimeout(() => {
         clearAdvanceTimers();
@@ -364,113 +348,68 @@ export const FlowView: React.FC<FlowViewProps> = ({
   };
 
   return (
-    <div className="quest-container">
+    <div className="quest-container clean-flow">
       <StarlightParticles burstKey={burstKey} isMastery={burstMastery} />
 
-      {/* Ultra-Clean Top Flow Ribbon */}
-      <header className="quest-header has-challenge-dial">
+      <header className="clean-flow-header">
         <button
           type="button"
-          className="btn-ghost icon-only"
+          className="clean-icon-btn"
           onClick={() => {
             clearAdvanceTimers();
             stopSpeaking();
             onExit();
           }}
-          aria-label="Takaisin tähtikartalle"
+          aria-label="Takaisin"
         >
-          <ArrowLeft size={22} />
+          <ArrowLeft size={20} />
         </button>
 
-        {/* Live Skill Mastery Pill (smooth progress without artificial 6-dot walls!) */}
-        <div className={`flow-skill-pill ${isStretch ? 'is-stretch' : ''}`}>
-          <span
-            className={`flow-companion ${celebrationBanner ? 'is-happy' : ''}`}
-            aria-hidden="true"
-          >
-            {profile.avatar}
-          </span>
-          <span className="flow-skill-icon">{currentSkill?.icon}</span>
-          {isStretch && (
-            <span
-              className="flow-stretch-spark"
-              aria-label={currentItem.role === 'stretch' ? 'Haastetähti' : 'Haastetaso'}
-              title={currentItem.role === 'stretch' ? 'Haastetähti' : 'Haastetaso'}
-            >
-              ⚡
-            </span>
-          )}
-          <div className="flow-bar-wrap">
-            <div className="flow-bar-track">
-              <div
-                className="flow-bar-fill"
-                style={{ width: `${Math.max(8, currentMasteryPct)}%` }}
-              />
-            </div>
+        <div className="clean-progress-track" aria-label="Edistyminen">
+          <div
+            className="clean-progress-fill"
+            style={{ width: `${Math.max(8, currentMasteryPct)}%` }}
+          />
+        </div>
+
+        <div className="clean-flow-right">
+          <div className="clean-dial is-mini" role="group" aria-label="Vaikeustaso">
+            {CHALLENGE_DIAL_OPTIONS.map((opt) => {
+              const isActive = activeBias === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  className={`clean-dial-btn ${isActive ? 'is-active' : ''}`}
+                  onClick={() => handleSelectChallengeBias(opt.value)}
+                  aria-label={opt.label}
+                  aria-pressed={isActive}
+                  title={opt.label}
+                >
+                  <span aria-hidden="true">{opt.icon}</span>
+                </button>
+              );
+            })}
           </div>
-          <span className="flow-star-count">★ {profile.totalStars}</span>
-        </div>
-
-        {/* Live Easier / Adaptive / Harder Challenge Dial (🌱 | ⭐ | 🔥) */}
-        <div className="challenge-dial" role="group" aria-label="Vaikeustaso">
-          {CHALLENGE_DIAL_OPTIONS.map((opt) => {
-            const isActive = activeBias === opt.value;
-            return (
-              <button
-                key={opt.value}
-                type="button"
-                className={`challenge-dial-btn ${opt.cls} ${isActive ? 'is-active' : ''}`}
-                onClick={() => handleSelectChallengeBias(opt.value)}
-                aria-label={opt.label}
-                aria-pressed={isActive}
-                title={opt.label}
-              >
-                <span aria-hidden="true">{opt.icon}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="quest-voice-tools">
-          <button
-            type="button"
-            className={`btn-ghost icon-only ${usedHint ? 'is-hint-active' : ''}`}
-            onClick={() => {
-              unlockAudio();
-              playTap(profile.soundEnabled);
-              setUsedHint(true);
-              speakText(challenge.hint, true, 0.9);
-            }}
-            aria-label="Kuuntele vihje"
-          >
-            <Lightbulb size={20} className="gold-text" />
-          </button>
 
           {isReadingTask && (
             <button
               type="button"
-              className="btn-speak-orb"
+              className="clean-icon-btn"
               onClick={() => {
                 unlockAudio();
                 speakText(challenge.spokenPrompt ?? challenge.prompt, true, 0.88);
               }}
-              aria-label="Kuuntele uudelleen"
+              aria-label="Kuuntele"
             >
-              <Volume2 size={22} />
+              <Volume2 size={18} />
             </button>
           )}
         </div>
       </header>
 
-      {/* Distraction-Free Stage */}
       <main className={`quest-stage ${transitioning ? 'is-gliding' : ''}`}>
         <div key={challenge.id} className="flow-stage-card challenge-enter">
-          {currentItem.isSurprise && (
-            <div className="flow-surprise-pill" aria-label="Yllätystehtävä">
-              <span aria-hidden="true">✨</span>
-              <span>Yllätys</span>
-            </div>
-          )}
           <h2 className="quest-prompt">{challenge.prompt}</h2>
 
           <div className="manipulative-host">
@@ -678,16 +617,6 @@ export const FlowView: React.FC<FlowViewProps> = ({
           )}
           </div>
         </div>
-
-        {/* Brief floating sparkle celebration (auto-clears, zero click needed!) */}
-        {celebrationBanner && (
-          <div
-            className={`auto-celebration-toast ${celebrationBanner.isMastery ? 'is-mastery' : ''}`}
-          >
-            <Sparkles size={20} />
-            <span>{celebrationBanner.text}</span>
-          </div>
-        )}
       </main>
     </div>
   );

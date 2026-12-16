@@ -243,9 +243,9 @@ export const TenFrameView: React.FC<BaseProps & { challenge: TenFrameChallenge }
 
   return (
     <div className="manipulative-stack">
-      {challenge.equationHint && (
-        <div className="equation-pill">{challenge.equationHint}</div>
-      )}
+      <div className="equation-pill">
+        {challenge.equationHint ?? `${challenge.targetTotal} ★`}
+      </div>
 
       <div className="ten-frames-wrap">
         {challenge.frameSize === 5 && renderFrame(0, 5)}
