@@ -12,6 +12,12 @@ import type {
   SkipJumpChallenge,
 } from '../../engine/types';
 import type { SolveMeta } from './MathManipulatives';
+import {
+  ANIMALS,
+  AnimalSprite,
+  BerryToken,
+  pickAnimalSquad,
+} from '../animals/AnimalCast';
 
 interface MathToyBaseProps {
   soundEnabled: boolean;
@@ -123,6 +129,8 @@ export const DivisionDealerView: React.FC<
     evaluateCounts(nextCounts, mistakes);
   };
 
+  const animalSquad = pickAnimalSquad(challenge.id, challenge.divisor);
+
   return (
     <div className="manipulative-stack dealer-stage">
       {/* Division Equation Pill */}
@@ -131,7 +139,7 @@ export const DivisionDealerView: React.FC<
         <span className="gold-text">{solved ? challenge.quotient : '?'}</span>
       </div>
 
-      {/* Cosmic Star Pool */}
+      {/* Woodland Berry Patch */}
       <div
         className={`dealer-pool ${remaining === 0 ? 'is-empty' : ''} ${
           unevenNudge ? 'is-uneven' : ''
@@ -139,7 +147,8 @@ export const DivisionDealerView: React.FC<
       >
         {solved ? (
           <div className="dealer-celebration">
-            ✨ {challenge.dividend} ÷ {challenge.divisor} = {challenge.quotient} ✨
+            <BerryToken size={24} /> {challenge.dividend} ÷ {challenge.divisor} ={' '}
+            {challenge.quotient} <BerryToken size={24} />
           </div>
         ) : isUnevenEmpty || unevenNudge ? (
           <div className="dealer-nudge" role="status">
@@ -148,13 +157,13 @@ export const DivisionDealerView: React.FC<
         ) : (
           <>
             <div className="dealer-pool-header">
-              <span className="dealer-pool-count">★ {remaining}</span>
+              <span className="dealer-pool-count">
+                <BerryToken size={20} /> {remaining}
+              </span>
             </div>
-            <div className="dealer-star-pool" aria-label={`${remaining} tähteä jäljellä`}>
+            <div className="dealer-star-pool" aria-label={`${remaining} marjaa jäljellä`}>
               {Array.from({ length: remaining }, (_, i) => (
-                <span key={i} className="dealer-pool-star">
-                  ★
-                </span>
+                <BerryToken key={i} size={28} className="dealer-pool-berry" />
               ))}
             </div>
           </>
@@ -168,40 +177,42 @@ export const DivisionDealerView: React.FC<
         className={`dealer-round-btn ${canDealRound ? 'is-ready' : ''}`}
         onClick={handleDealRound}
       >
-        ★ Jaa 1 jokaiseen
+        <BerryToken size={22} /> Jaa 1 jokaiselle
       </button>
 
-      {/* Rocket / Basket Targets */}
+      {/* Hungry Forest Friends */}
       <div
         className={`dealer-baskets cols-${Math.min(5, challenge.divisor)}`}
         role="group"
-        aria-label="Korit"
+        aria-label="Ystävät"
       >
         {counts.map((count, idx) => {
           const isPulsing = pulseAll || pulseBasket === idx;
           const isOverfull = isUnevenEmpty && count > minCount;
+          const animalId = animalSquad[idx] ?? 'fox';
           return (
             <button
               key={idx}
               type="button"
               disabled={locked || solved || (remaining === 0 && count === 0)}
-              aria-label={`Kori ${idx + 1}: ${count} tähteä`}
+              aria-label={`${ANIMALS[animalId].name}: ${count} marjaa`}
               onClick={() => handleBasketTap(idx)}
-              className={`dealer-basket ${isPulsing ? 'is-pulse' : ''} ${
+              className={`dealer-basket storybook-dealer-basket ${isPulsing ? 'is-pulse' : ''} ${
                 solved ? 'is-win' : ''
               } ${isOverfull ? 'is-overfull' : ''}`}
             >
               <div className="dealer-basket-head">
-                <span className="dealer-basket-emoji" aria-hidden="true">
-                  {challenge.basketEmoji}
-                </span>
+                <AnimalSprite
+                  id={animalId}
+                  size={62}
+                  mood={solved || isPulsing ? 'happy' : 'idle'}
+                  showHearts={solved}
+                />
                 <span className="dealer-basket-count">{count}</span>
               </div>
               <div className="dealer-basket-stars">
                 {Array.from({ length: count }, (_, sIdx) => (
-                  <span key={sIdx} className="dealer-mini-star">
-                    ★
-                  </span>
+                  <BerryToken key={sIdx} size={24} className="dealer-mini-berry" />
                 ))}
               </div>
             </button>
@@ -271,9 +282,7 @@ export const SkipJumpView: React.FC<
     <div className="manipulative-stack skip-jump-stage">
       {/* Jump-Step Badge */}
       <div className="skip-step-badge">
-        <span className="skip-step-icon" aria-hidden="true">
-          🐸
-        </span>
+        <AnimalSprite id="frog" size={38} mood={landed ? 'happy' : 'idle'} />
         <span className="skip-step-text">+{challenge.step}</span>
       </div>
 
@@ -296,10 +305,15 @@ export const SkipJumpView: React.FC<
               >
                 {showFrogHere && (
                   <span
-                    className={`skip-avatar ${landed ? 'is-landed' : ''}`}
+                    className={`skip-avatar is-illustrated ${landed ? 'is-landed' : ''}`}
                     aria-hidden="true"
                   >
-                    🐸
+                    <AnimalSprite
+                      id="frog"
+                      size={52}
+                      mood={landed ? 'happy' : 'idle'}
+                      showHearts={landed}
+                    />
                   </span>
                 )}
                 <span className="skip-stone-num">

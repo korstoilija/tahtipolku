@@ -1,10 +1,20 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Map as MapIcon, Settings, Volume2, VolumeX } from 'lucide-react';
-import { playTap, unlockAudio } from '../audio/soundEngine';
+import { playPop, playTap, unlockAudio } from '../audio/soundEngine';
 import { getSkillsByDomain, SKILL_MAP } from '../engine/curriculum';
 import { getEffectiveNow, getSkillStatus } from '../engine/fireEngine';
 import { type ChildFrontierStone, getChildFrontierStones } from '../engine/scheduler';
 import type { Domain, DomainFilter, LearnerProfile, SkillNode, SkillStatus } from '../engine/types';
+import {
+  ANIMAL_ORDER,
+  ANIMALS,
+  animalFromAvatar,
+  type AnimalId,
+  animalImageUrl,
+  AnimalSprite,
+  BerryToken,
+  hashSeed,
+} from './animals/AnimalCast';
 
 export interface ChildHomeViewProps {
   domain: Domain;
@@ -63,11 +73,11 @@ function computeMinimapPositions(skills: SkillNode[]): Record<string, { x: numbe
 }
 
 /**
- * Clean, calm, distraction-free Home screen (Dieter Rams "Less, but better"):
- * - Top bar: ABC / 123 switcher + 3 quiet utility icons (Map, Sound, Adult)
- * - Center: 3 large, inviting tactile cards straight into play (1 tap)
- * - Optional toggleable DAG minimap (OFF by default)
- * - Bottom: quiet 🌱 | ⭐ | 🔥 difficulty selector + star total
+ * Scandinavian Picture-Book Woodland Home:
+ * - Calm, uncluttered layout with real illustrated forest animal friends.
+ * - Tap any forest friend to pet it (joyful bounce + hearts) and bring it along into games!
+ * - More animal friends arrive in the meadow as stars are collected.
+ * - 3 large, inviting tactile activity cards jump straight into play (1 tap).
  */
 export const ChildHomeView: React.FC<ChildHomeViewProps> = ({
   domain,
@@ -84,12 +94,15 @@ export const ChildHomeView: React.FC<ChildHomeViewProps> = ({
       return false;
     }
   });
+  const [pettedId, setPettedId] = useState<AnimalId | null>(null);
   const [cornerHoldProgress, setCornerHoldProgress] = useState(0);
   const holdRafRef = useRef<number | null>(null);
   const holdStartRef = useRef<number | null>(null);
   const triggeredByHoldRef = useRef(false);
+  const petTimerRef = useRef<number | null>(null);
 
   const activeBias: -1 | 0 | 1 = profile.challengeBias ?? 0;
+  const activeAnimal = animalFromAvatar(profile.avatar);
   const nowMs = getEffectiveNow(profile);
   const domainSkills = useMemo(() => getSkillsByDomain(domain), [domain]);
 
@@ -147,9 +160,24 @@ export const ChildHomeView: React.FC<ChildHomeViewProps> = ({
     return [rec, ...sides];
   }, [rawStones]);
 
+  const cardAnimals = useMemo<AnimalId[]>(() => {
+    const pool = ANIMAL_ORDER.filter((a) => a !== activeAnimal);
+    const used = new Set<AnimalId>([activeAnimal]);
+    return arcStones.map((stone, idx) => {
+      if (stone.role === 'recommended') return activeAnimal;
+      let pick = pool[(hashSeed(stone.skillId) + idx) % pool.length];
+      if (used.has(pick)) {
+        pick = pool.find((a) => !used.has(a)) ?? pool[0];
+      }
+      used.add(pick);
+      return pick;
+    });
+  }, [arcStones, activeAnimal]);
+
   useEffect(() => {
     return () => {
       if (holdRafRef.current !== null) cancelAnimationFrame(holdRafRef.current);
+      if (petTimerRef.current !== null) window.clearTimeout(petTimerRef.current);
     };
   }, []);
 
@@ -196,8 +224,33 @@ export const ChildHomeView: React.FC<ChildHomeViewProps> = ({
     });
   };
 
+  const handleSelectFriend = (id: AnimalId) => {
+    unlockAudio();
+    playPop(profile.soundEnabled, ANIMAL_ORDER.indexOf(id) + 1);
+    setPettedId(id);
+    if (petTimerRef.current !== null) window.clearTimeout(petTimerRef.current);
+    petTimerRef.current = window.setTimeout(() => setPettedId(null), 780);
+    const meta = ANIMALS[id];
+    if (profile.avatar !== meta.emoji) {
+      onUpdateProfile({ ...profile, avatar: meta.emoji });
+    }
+  };
+
+  const unlockedFriends = useMemo(
+    () =>
+      ANIMAL_ORDER.filter(
+        (id) => id === activeAnimal || profile.totalStars >= ANIMALS[id].unlockStars
+      ),
+    [activeAnimal, profile.totalStars]
+  );
+
+  const nextLockedFriend = useMemo(
+    () => ANIMAL_ORDER.find((id) => !unlockedFriends.includes(id)) ?? null,
+    [unlockedFriends]
+  );
+
   return (
-    <div className="clean-home">
+    <div className="clean-home storybook-home">
       <header className="clean-top-bar">
         <nav className="clean-domain-switch" aria-label="Aihe">
           <button
@@ -279,7 +332,7 @@ export const ChildHomeView: React.FC<ChildHomeViewProps> = ({
       </header>
 
       <main className="clean-home-stage">
-        {showMinimap && (
+        {showMinimap ? (
           <section className="clean-minimap" aria-label="Tähtipolun kartta">
             <svg
               className="dag-minimap-svg"
@@ -331,19 +384,69 @@ export const ChildHomeView: React.FC<ChildHomeViewProps> = ({
               {masteredCount}/{domainSkills.length}
             </span>
           </section>
+        ) : (
+          <section className="meadow-clearing" aria-label="Metsän ystävät">
+            <div className="meadow-friends-row">
+              {unlockedFriends.map((id) => {
+                const isSelected = id === activeAnimal;
+                const isPetted = pettedId === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    className={`meadow-friend-btn ${isSelected ? 'is-selected' : ''} ${
+                      isPetted ? 'is-petted' : ''
+                    }`}
+                    aria-label={ANIMALS[id].name}
+                    aria-pressed={isSelected}
+                    onClick={() => handleSelectFriend(id)}
+                  >
+                    <AnimalSprite
+                      id={id}
+                      size={isSelected ? 94 : 70}
+                      mood={isPetted ? 'happy' : 'idle'}
+                      showHearts={isPetted}
+                    />
+                  </button>
+                );
+              })}
+
+              {nextLockedFriend && (
+                <div
+                  className="meadow-friend-mystery"
+                  title={`${ANIMALS[nextLockedFriend].unlockStars} ★`}
+                  aria-label={`Uusi ystävä ${ANIMALS[nextLockedFriend].unlockStars} tähdellä`}
+                >
+                  <img
+                    src={animalImageUrl(nextLockedFriend)}
+                    alt=""
+                    aria-hidden="true"
+                    className="meadow-mystery-img"
+                    draggable={false}
+                  />
+                  <span className="meadow-mystery-stars">
+                    ★ {ANIMALS[nextLockedFriend].unlockStars}
+                  </span>
+                </div>
+              )}
+            </div>
+            <div className="meadow-ground" aria-hidden="true" />
+          </section>
         )}
 
         <section className="clean-cards-row" aria-label="Valitse tehtävä">
-          {arcStones.map((stone) => {
+          {arcStones.map((stone, idx) => {
             const skill = SKILL_MAP[stone.skillId];
             if (!skill) return null;
             const isPrimary = stone.role === 'recommended';
             const masteryPct = Math.round(Math.max(0, Math.min(1, stone.mastery)) * 100);
+            const cardAnimal: AnimalId = cardAnimals[idx] ?? activeAnimal;
+
             return (
               <button
                 key={stone.skillId}
                 type="button"
-                className={`clean-skill-card ${isPrimary ? 'is-primary' : ''}`}
+                className={`clean-skill-card storybook-card ${isPrimary ? 'is-primary' : ''}`}
                 aria-label={skill.title}
                 onClick={() => {
                   unlockAudio();
@@ -351,9 +454,10 @@ export const ChildHomeView: React.FC<ChildHomeViewProps> = ({
                   onStartSkill(stone.skillId, domain);
                 }}
               >
-                <span className="clean-card-icon" aria-hidden="true">
-                  {skill.icon}
-                </span>
+                <div className="storybook-card-art" aria-hidden="true">
+                  <AnimalSprite id={cardAnimal} size={isPrimary ? 78 : 64} mood="idle" />
+                  <span className="storybook-card-badge">{skill.icon}</span>
+                </div>
                 <span className="clean-card-title">{skill.shortTitle}</span>
                 {masteryPct > 0 && (
                   <span className="clean-card-bar" aria-hidden="true">
@@ -396,7 +500,7 @@ export const ChildHomeView: React.FC<ChildHomeViewProps> = ({
         </div>
 
         <span className="clean-star-total" aria-label={`${profile.totalStars} tähteä`}>
-          ★ {profile.totalStars}
+          <BerryToken size={20} /> ★ {profile.totalStars}
         </span>
       </footer>
     </div>

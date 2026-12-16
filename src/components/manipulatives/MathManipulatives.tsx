@@ -1,6 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Eye, RotateCcw } from 'lucide-react';
 import { playBundleChime, playGentleNudge, playPop, playTap } from '../../audio/soundEngine';
+import {
+  AnimalSprite,
+  BerryToken,
+  hashSeed,
+  pickAnimalForSeed,
+  pickAnimalPair,
+} from '../animals/AnimalCast';
 import type {
   ArrayBuilderChallenge,
   BalanceScaleChallenge,
@@ -194,6 +201,8 @@ export const TenFrameView: React.FC<BaseProps & { challenge: TenFrameChallenge }
 
   const total = challenge.initialCount + added;
   const maxAdd = challenge.frameSize - challenge.initialCount;
+  const friendId = pickAnimalForSeed(challenge.id);
+  const isFed = total === challenge.targetTotal;
 
   const handleCellTap = (slotIndex: number) => {
     if (locked || slotIndex < challenge.initialCount) return;
@@ -234,7 +243,12 @@ export const TenFrameView: React.FC<BaseProps & { challenge: TenFrameChallenge }
             className={`ten-frame-cell ${isInitial ? 'is-initial' : ''} ${isAdded ? 'is-added' : ''}`}
             aria-label={`Ruutu ${idx + 1}`}
           >
-            {(isInitial || isAdded) && <span className="star-token">★</span>}
+            {(isInitial || isAdded) && (
+              <BerryToken
+                size={40}
+                className={isInitial ? 'is-initial-berry' : 'is-added-berry'}
+              />
+            )}
           </button>
         );
       })}
@@ -243,8 +257,23 @@ export const TenFrameView: React.FC<BaseProps & { challenge: TenFrameChallenge }
 
   return (
     <div className="manipulative-stack">
-      <div className="equation-pill">
-        {challenge.equationHint ?? `${challenge.targetTotal} ★`}
+      <div className="animal-feeding-header">
+        <AnimalSprite
+          id={friendId}
+          size={72}
+          mood={isFed ? 'happy' : 'idle'}
+          showHearts={isFed}
+        />
+        <div className="equation-pill animal-target-pill">
+          {challenge.equationHint ? (
+            challenge.equationHint
+          ) : (
+            <span className="target-berry-row">
+              <span>{challenge.targetTotal}</span>
+              <BerryToken size={26} />
+            </span>
+          )}
+        </div>
       </div>
 
       <div className="ten-frames-wrap">
@@ -258,7 +287,9 @@ export const TenFrameView: React.FC<BaseProps & { challenge: TenFrameChallenge }
         )}
       </div>
 
-      <div className="count-pill">{total}</div>
+      <div className="count-pill animal-count-pill">
+        <BerryToken size={22} /> {total}
+      </div>
     </div>
   );
 };
@@ -294,17 +325,28 @@ export const DotSubitizeView: React.FC<BaseProps & { challenge: DotSubitizeChall
     }
   };
 
+  const subitizeAnimal = pickAnimalForSeed(challenge.id);
+  const useBerries = hashSeed(challenge.id) % 3 === 0;
+
   return (
     <div className="manipulative-stack">
-      <div className="dot-card">
+      <div className={`dot-card storybook-dot-card ${correctHit ? 'is-win' : ''}`}>
         {!hidden ? (
           challenge.dots.map((d, idx) => (
             <div
               key={idx}
-              className="subitize-dot"
+              className={`subitize-dot is-illustrated ${correctHit ? 'is-hop' : ''}`}
               style={{ left: `${d.x}%`, top: `${d.y}%` }}
             >
-              ★
+              {useBerries ? (
+                <BerryToken size={46} />
+              ) : (
+                <AnimalSprite
+                  id={subitizeAnimal}
+                  size={54}
+                  mood={correctHit ? 'happy' : 'idle'}
+                />
+              )}
             </div>
           ))
         ) : (
@@ -372,6 +414,8 @@ export const CompareView: React.FC<BaseProps & { challenge: CompareQuantityChall
     }
   };
 
+  const [leftAnimal, rightAnimal] = pickAnimalPair(challenge.id);
+
   const renderSideButton = (
     side: 'left' | 'right',
     count: number,
@@ -382,6 +426,7 @@ export const CompareView: React.FC<BaseProps & { challenge: CompareQuantityChall
     const isWrong = wrongSet.has(sym);
     const isWin =
       correctHit && (challenge.answer === sym || challenge.answer === '=');
+    const animalId = side === 'left' ? leftAnimal : rightAnimal;
 
     return (
       <button
@@ -389,16 +434,22 @@ export const CompareView: React.FC<BaseProps & { challenge: CompareQuantityChall
         disabled={locked || isWrong}
         aria-label={side === 'left' ? 'Vasen puoli on suurempi' : 'Oikea puoli on suurempi'}
         onClick={() => handlePick(sym)}
-        className={`compare-box is-tappable ${isWrong ? 'is-wrong-dim' : ''} ${
+        className={`compare-box is-tappable storybook-compare-box ${isWrong ? 'is-wrong-dim' : ''} ${
           isWin ? 'is-win-pop' : ''
         }`}
       >
+        <div className="compare-animal-head">
+          <AnimalSprite
+            id={animalId}
+            size={74}
+            mood={isWin ? 'happy' : 'idle'}
+            showHearts={isWin}
+          />
+        </div>
         {visual === 'dots' ? (
           <div className="compare-dots">
             {Array.from({ length: count }, (_, i) => (
-              <span key={i} className="compare-star">
-                ★
-              </span>
+              <BerryToken key={i} size={32} className="compare-berry" />
             ))}
           </div>
         ) : (

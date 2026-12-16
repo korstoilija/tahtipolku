@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tahtipolku-offline-v14';
+const CACHE_NAME = 'tahtipolku-offline-v15';
 
 const SHELL_PATHS = [
   '',
@@ -7,6 +7,14 @@ const SHELL_PATHS = [
   'icon.svg',
   'apple-touch-icon.png',
   'audio/manifest.json',
+  'animals/fox.png',
+  'animals/bunny.png',
+  'animals/bear.png',
+  'animals/cat.png',
+  'animals/owl.png',
+  'animals/hedgehog.png',
+  'animals/frog.png',
+  'animals/berry.png',
 ];
 
 function scoped(relPath) {
@@ -111,9 +119,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Cache-first for immutable bundled audio MP3s & hashed built assets
+  // Cache-first for immutable bundled audio MP3s, animal illustrations & hashed built assets
   if (
     (url.pathname.includes('/audio/') && !url.pathname.endsWith('/manifest.json')) ||
+    url.pathname.includes('/animals/') ||
     url.pathname.includes('/assets/')
   ) {
     event.respondWith(

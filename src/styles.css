@@ -7114,3 +7114,440 @@ body,
     font-size: 0.86rem;
   }
 }
+
+/* ============================================================================
+ * STORYBOOK WOODLAND v15 — Hand-Painted Illustrated Animals & Tactile Berries
+ * Calm Nordic picture-book charm without visual slop.
+ * ========================================================================== */
+
+.animal-sprite-btn {
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: none !important;
+  flex-shrink: 0;
+}
+
+.animal-sprite {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.animal-sprite-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 4px 8px rgba(62, 46, 30, 0.1));
+  transform-origin: 50% 88%;
+}
+
+.animal-sprite.mood-idle .animal-sprite-img {
+  animation: animalBreathe 3.8s ease-in-out infinite;
+}
+
+.animal-sprite.mood-happy .animal-sprite-img,
+.animal-sprite.is-petted .animal-sprite-img {
+  animation: animalHappyHop 0.65s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes animalBreathe {
+  0%, 100% {
+    transform: translateY(0) scale(1, 1);
+  }
+  50% {
+    transform: translateY(-2px) scale(1.015, 0.99);
+  }
+}
+
+@keyframes animalHappyHop {
+  0% {
+    transform: translateY(0) scale(1, 1) rotate(0deg);
+  }
+  25% {
+    transform: translateY(3px) scale(1.08, 0.91) rotate(-3deg);
+  }
+  55% {
+    transform: translateY(-14px) scale(0.96, 1.07) rotate(4deg);
+  }
+  80% {
+    transform: translateY(1px) scale(1.03, 0.97) rotate(-1deg);
+  }
+  100% {
+    transform: translateY(0) scale(1, 1) rotate(0deg);
+  }
+}
+
+.animal-hearts {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  width: 54px;
+  height: 36px;
+}
+
+.animal-heart {
+  position: absolute;
+  font-size: 1rem;
+  color: #e11d48;
+  opacity: 0;
+  animation: heartFloatUp 0.78s ease-out forwards;
+}
+
+.animal-heart.h1 {
+  left: 8px;
+  top: 10px;
+}
+
+.animal-heart.h2 {
+  right: 8px;
+  top: 4px;
+  font-size: 0.85rem;
+  color: #f59e0b;
+  animation-delay: 0.1s;
+}
+
+@keyframes heartFloatUp {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.5);
+  }
+  25% {
+    opacity: 1;
+    transform: translateY(-4px) scale(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-24px) scale(0.9);
+  }
+}
+
+.berry-token-img {
+  display: inline-block;
+  object-fit: contain;
+  vertical-align: middle;
+  filter: drop-shadow(0 2px 4px rgba(136, 19, 55, 0.18));
+  pointer-events: none;
+  user-select: none;
+}
+
+.berry-token-img.is-added-berry {
+  animation: berryPopIn 0.24s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes berryPopIn {
+  from {
+    opacity: 0;
+    transform: scale(0.45) rotate(-12deg);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+/* ---------- Woodland Meadow Clearing on Home ---------- */
+.storybook-home .clean-home-stage {
+  gap: clamp(18px, 3vh, 28px);
+}
+
+.meadow-clearing {
+  position: relative;
+  width: 100%;
+  max-width: 720px;
+  padding: 16px 14px 18px;
+  border-radius: 28px;
+  background: linear-gradient(180deg, #f3f7ef 0%, #eaf2e3 68%, #dce9d2 100%);
+  border: 1.5px solid #d5e3cb;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.meadow-ground {
+  position: absolute;
+  left: -10%;
+  right: -10%;
+  bottom: -24px;
+  height: 48px;
+  border-radius: 50%;
+  background: rgba(126, 168, 108, 0.22);
+  pointer-events: none;
+}
+
+.meadow-friends-row {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: clamp(4px, 1.2vw, 12px);
+}
+
+.meadow-friend-btn {
+  position: relative;
+  background: transparent;
+  border: none;
+  padding: 4px 5px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: flex-end;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: none !important;
+  transition: transform 0.16s ease, background 0.16s ease;
+}
+
+.meadow-friend-btn:hover {
+  transform: translateY(-4px);
+}
+
+.meadow-friend-btn.is-selected {
+  background: radial-gradient(circle, rgba(255, 253, 245, 0.92) 0%, rgba(255, 253, 245, 0) 74%);
+  box-shadow: none !important;
+}
+
+.meadow-friend-mystery {
+  position: relative;
+  width: 66px;
+  height: 66px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.72;
+}
+
+.meadow-mystery-img {
+  width: 58px;
+  height: 58px;
+  object-fit: contain;
+  filter: brightness(0) opacity(0.18);
+  pointer-events: none;
+}
+
+.meadow-mystery-stars {
+  position: absolute;
+  bottom: -2px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid #d5e3cb;
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #92400e;
+  white-space: nowrap;
+}
+
+/* ---------- Storybook Activity Cards ---------- */
+.storybook-card {
+  gap: 10px;
+  min-height: 172px;
+  padding: 18px 14px 16px;
+}
+
+.storybook-card-art {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.storybook-card-badge {
+  position: absolute;
+  right: -10px;
+  bottom: -4px;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1.5px solid #e4dccd;
+  box-shadow: 0 2px 6px rgba(38, 33, 28, 0.08);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: #26211c;
+}
+
+.clean-star-total {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* ---------- FlowView Prompt Companion ---------- */
+.flow-prompt-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  max-width: 580px;
+}
+
+.flow-prompt-row .quest-prompt {
+  margin: 0;
+  text-align: left;
+}
+
+/* ---------- Ten-Frame Animal Feeding ---------- */
+.animal-feeding-header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+
+.target-berry-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.animal-count-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ---------- Subitize Illustrated Clearing ---------- */
+.storybook-dot-card {
+  background: linear-gradient(180deg, #f6faf2 0%, #edf4e6 100%) !important;
+  border: 1.5px solid #d5e3cb !important;
+  box-shadow: 0 4px 16px rgba(56, 86, 48, 0.07) !important;
+}
+
+.subitize-dot.is-illustrated {
+  width: 54px;
+  height: 54px;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.subitize-dot.is-illustrated.is-hop {
+  animation: animalHappyHop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+/* ---------- Compare Two Animals' Berry Baskets ---------- */
+.storybook-compare-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 14px 12px 16px !important;
+  min-height: 184px;
+}
+
+.compare-animal-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ---------- Division Dealer Hungry Friends ---------- */
+.dealer-pool-count,
+.dealer-celebration,
+.dealer-round-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.storybook-dealer-basket .dealer-basket-head {
+  align-items: center;
+  gap: 6px;
+}
+
+/* ---------- Skip-Jump Painted Frog ---------- */
+.skip-avatar.is-illustrated {
+  top: -42px;
+  font-size: 0;
+  line-height: 0;
+}
+
+.skip-step-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ---------- Illustrated Reading Picture Cards ---------- */
+.choice-illus-img {
+  width: 74px;
+  height: 74px;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 3px 6px rgba(62, 46, 30, 0.1));
+}
+
+.choice-illus-img.is-large {
+  width: 96px;
+  height: 96px;
+}
+
+.semantic-payoff-illus {
+  width: 96px;
+  height: 96px;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 12px rgba(62, 46, 30, 0.12));
+}
+
+@media (max-width: 600px) {
+  .meadow-clearing {
+    padding: 12px 10px 14px;
+    border-radius: 22px;
+  }
+
+  .meadow-friend-btn .animal-sprite {
+    width: 64px !important;
+    height: 64px !important;
+  }
+
+  .meadow-friend-btn.is-selected .animal-sprite {
+    width: 82px !important;
+    height: 82px !important;
+  }
+
+  .storybook-card {
+    min-height: 142px;
+    padding: 12px 6px 12px;
+  }
+
+  .storybook-card .animal-sprite {
+    width: 54px !important;
+    height: 54px !important;
+  }
+
+  .storybook-card.is-primary .animal-sprite {
+    width: 62px !important;
+    height: 62px !important;
+  }
+
+  .flow-prompt-row .animal-sprite {
+    width: 50px !important;
+    height: 50px !important;
+  }
+}

@@ -49,6 +49,7 @@ import {
 } from './manipulatives/ReadingManipulatives';
 import { StarlightParticles } from './manipulatives/StarlightParticles';
 import { WritingCanvasView } from './manipulatives/WritingCanvasView';
+import { animalFromAvatar, AnimalSprite } from './animals/AnimalCast';
 
 const CHALLENGE_DIAL_OPTIONS: ReadonlyArray<{
   value: -1 | 0 | 1;
@@ -332,7 +333,7 @@ export const FlowView: React.FC<FlowViewProps> = ({
       playSuccess(result.profile.soundEnabled);
     }
 
-    const advanceDelayMs = result.newlyMastered ? 980 : 540;
+    const advanceDelayMs = result.newlyMastered ? 1120 : 740;
     advanceTimersRef.current.push(
       window.setTimeout(() => {
         clearAdvanceTimers();
@@ -410,7 +411,19 @@ export const FlowView: React.FC<FlowViewProps> = ({
 
       <main className={`quest-stage ${transitioning ? 'is-gliding' : ''}`}>
         <div key={challenge.id} className="flow-stage-card challenge-enter">
-          <h2 className="quest-prompt">{challenge.prompt}</h2>
+          <div className="flow-prompt-row">
+            <AnimalSprite
+              id={animalFromAvatar(profile.avatar)}
+              size={62}
+              mood={transitioning ? 'happy' : 'idle'}
+              showHearts={transitioning}
+              onClick={() => {
+                unlockAudio();
+                playTap(profile.soundEnabled);
+              }}
+            />
+            <h2 className="quest-prompt">{challenge.prompt}</h2>
+          </div>
 
           <div className="manipulative-host">
           {challenge.kind === 'writing' && (

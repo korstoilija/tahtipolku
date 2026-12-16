@@ -8,6 +8,7 @@ import type {
   PhonicsBuildChallenge,
 } from '../../engine/types';
 import type { SolveMeta } from './MathManipulatives';
+import { illustrationForWordOrEmoji } from '../animals/AnimalCast';
 
 interface BaseProps {
   soundEnabled: boolean;
@@ -35,11 +36,21 @@ function extractLeadingEmoji(text: string): string {
 
 const SemanticPayoffStage: React.FC<{ word: string; emoji: string }> = ({ word, emoji }) => {
   const animClass = getSemanticAnimClass(word);
+  const illus = illustrationForWordOrEmoji(word, emoji);
   return (
     <div className={`semantic-payoff-stage ${animClass}`} aria-live="polite">
-      <span className="semantic-payoff-emoji" aria-hidden="true">
-        {emoji}
-      </span>
+      {illus ? (
+        <img
+          src={illus.src}
+          alt={illus.alt}
+          className="semantic-payoff-illus"
+          draggable={false}
+        />
+      ) : (
+        <span className="semantic-payoff-emoji" aria-hidden="true">
+          {emoji}
+        </span>
+      )}
       <span className="semantic-payoff-word">{word}</span>
     </div>
   );
@@ -220,7 +231,19 @@ export const PhonicsBlendView: React.FC<BaseProps & { challenge: PhonicsBlendCha
                   }
                 }}
               >
-                <span className="choice-emoji">{c.emoji}</span>
+                {(() => {
+                  const illus = illustrationForWordOrEmoji(c.word, c.emoji);
+                  return illus ? (
+                    <img
+                      src={illus.src}
+                      alt={illus.alt}
+                      className="choice-illus-img"
+                      draggable={false}
+                    />
+                  ) : (
+                    <span className="choice-emoji">{c.emoji}</span>
+                  );
+                })()}
               </button>
               <button
                 type="button"
@@ -324,7 +347,19 @@ export const PhonicsBuildView: React.FC<BaseProps & { challenge: PhonicsBuildCha
           className="picture-speaker-card"
           onClick={() => speakText(challenge.speakWord, voiceEnabled, 0.85)}
         >
-          <span className="huge-emoji">{challenge.emoji}</span>
+          {(() => {
+            const illus = illustrationForWordOrEmoji(challenge.targetWord, challenge.emoji);
+            return illus ? (
+              <img
+                src={illus.src}
+                alt={illus.alt}
+                className="choice-illus-img is-large"
+                draggable={false}
+              />
+            ) : (
+              <span className="huge-emoji">{challenge.emoji}</span>
+            );
+          })()}
           <Volume2 size={20} className="cyan-text" />
         </button>
       )}
@@ -655,7 +690,20 @@ export const ChoiceView: React.FC<
                   }
                 }}
               >
-                {c.emoji && <span className="choice-emoji">{c.emoji}</span>}
+                {c.emoji &&
+                  (() => {
+                    const illus = illustrationForWordOrEmoji(c.label ?? c.speakText, c.emoji);
+                    return illus ? (
+                      <img
+                        src={illus.src}
+                        alt={illus.alt}
+                        className="choice-illus-img"
+                        draggable={false}
+                      />
+                    ) : (
+                      <span className="choice-emoji">{c.emoji}</span>
+                    );
+                  })()}
                 {c.label && <span className="choice-main-label">{c.label}</span>}
                 {c.sublabel && <span className="choice-sub-label">{c.sublabel}</span>}
               </button>
