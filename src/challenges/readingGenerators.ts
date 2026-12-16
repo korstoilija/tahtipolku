@@ -772,7 +772,7 @@ export function generateReadingChallenge(
 ): Challenge {
   switch (skillId) {
     case 'r-rhymes': {
-      if (preferredModality === 'blend' || (difficulty >= 2 && Math.random() < 0.5)) {
+      if (preferredModality === 'blend' || Math.random() < 0.7) {
         return makeWordSpinnerChallenge(skillId);
       }
       const item = pick(FI_RHYMES);
@@ -799,7 +799,7 @@ export function generateReadingChallenge(
     }
 
     case 'r-first-sound': {
-      if (preferredModality === 'blend') {
+      if (preferredModality === 'blend' || Math.random() < 0.5) {
         return makeWordSpinnerChallenge(skillId);
       }
       const item = pick(FI_FIRST_SOUNDS);
@@ -853,7 +853,7 @@ export function generateReadingChallenge(
       return makeLetterSetChallenge(skillId, ['d', 'g', 'b', 'f', 'c', 'w'], difficulty, preferredModality, confusionContrast);
 
     case 'r-cvc-blend':
-      if (difficulty === 3 && Math.random() < 0.4) {
+      if (difficulty >= 2 && Math.random() < 0.35) {
         return makeWordSpinnerChallenge(skillId);
       }
       return preferredModality === 'build'

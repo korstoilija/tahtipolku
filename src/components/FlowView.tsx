@@ -3,12 +3,13 @@ import { ArrowLeft, Lightbulb, Sparkles, Volume2 } from 'lucide-react';
 import {
   playComboSuccess,
   playMasteryFanfare,
+  playPop,
   playSuccess,
   playTap,
-  PRAISE_PHRASES,
+  playWoodTap,
   prefetchSpeech,
   randomFinnishPraise,
-  speakSequence,
+  setAmbientMusicEnabled,
   speakText,
   stopSpeaking,
   unlockAudio,
@@ -61,7 +62,7 @@ const CHALLENGE_DIAL_OPTIONS: ReadonlyArray<{
 }> = [
   { value: -1, icon: '🌱', label: 'Helpompi', cls: 'bias-easy' },
   { value: 0, icon: '⭐', label: 'Sopiva', cls: 'bias-auto' },
-  { value: 1, icon: '🔥', label: 'Vaikeampi', cls: 'bias-hard' },
+  { value: 1, icon: '🔥', label: 'Haaste', cls: 'bias-hard' },
 ];
 
 interface FlowViewProps {
@@ -176,6 +177,7 @@ export const FlowView: React.FC<FlowViewProps> = ({
   };
 
   const currentSkill = SKILL_MAP[currentItem.skillId];
+  const isReadingTask = currentSkill?.domain === 'reading';
   const currentMasteryPct = Math.round(
     (profile.skills[currentItem.skillId]?.mastery ?? 0) * 100
   );
@@ -184,7 +186,11 @@ export const FlowView: React.FC<FlowViewProps> = ({
 
   const handleSelectChallengeBias = (nextBias: -1 | 0 | 1) => {
     unlockAudio();
-    playTap(profileRef.current.soundEnabled);
+    if (nextBias === 1) {
+      playPop(profileRef.current.soundEnabled, 4);
+    } else {
+      playWoodTap(profileRef.current.soundEnabled, nextBias === -1 ? 1 : 3);
+    }
     if (nextBias === activeBias && !transitioning) return;
 
     clearAdvanceTimers();
@@ -232,28 +238,25 @@ export const FlowView: React.FC<FlowViewProps> = ({
   };
 
   useEffect(() => {
+    setAmbientMusicEnabled(profile.soundEnabled);
+  }, [profile.soundEnabled]);
+
+  useEffect(() => {
     itemStartTimeRef.current = Date.now();
     setUsedHint(false);
     setTransitioning(false);
     setCelebrationBanner(null);
 
-    let active = true;
-    if (profileRef.current.voiceEnabled) {
-      const toSpeak = challenge.spokenPrompt ?? challenge.prompt;
-      speakText(toSpeak, true, 0.9, () => {
-        if (active) {
-          itemStartTimeRef.current = Date.now();
-        }
-      });
-      prefetchSpeech([...collectChallengeAudio(challenge), ...PRAISE_PHRASES], true);
+    // Zero automatic voiceover on mount — only pre-warm touch-to-hear phonics for reading tasks
+    if (isReadingTask && profileRef.current.voiceEnabled) {
+      prefetchSpeech(collectChallengeAudio(challenge), true);
     }
 
     return () => {
-      active = false;
       stopSpeaking();
       clearAdvanceTimers();
     };
-  }, [challenge.id]);
+  }, [challenge.id, isReadingTask]);
 
   const handleSolve = (meta: SolveMeta) => {
     if (transitioning) return;
@@ -321,71 +324,43 @@ export const FlowView: React.FC<FlowViewProps> = ({
       getChallengeTargetKey(nextChallenge),
     ].slice(-6);
 
-    if (result.profile.voiceEnabled) {
+    const nextIsReading = SKILL_MAP[picked.item.skillId]?.domain === 'reading';
+    if (nextIsReading && result.profile.voiceEnabled) {
       prefetchSpeech(collectChallengeAudio(nextChallenge), true);
     }
-
-    // Speech-synced smooth auto-advance: waits for both min visual settle AND spoken feedback end!
-    const minDelayMs = result.newlyMastered ? 1200 : 660;
-    const maxDelayMs = result.newlyMastered ? 3800 : 2800;
-    let minElapsed = false;
-    let speechEnded = !result.profile.voiceEnabled;
-    let advanced = false;
-
-    const commitNext = () => {
-      if (advanced) return;
-      advanced = true;
-      clearAdvanceTimers();
-      setFlowCtx({
-        ...nextCtxBase,
-        focusSkillId: picked.nextFocusSkillId,
-        pendingRemediationSkillId: null,
-      });
-      setCurrentItem(picked.item);
-      setChallenge(nextChallenge);
-    };
-
-    const maybeAdvance = () => {
-      if (minElapsed && speechEnded) {
-        const t = window.setTimeout(commitNext, 130);
-        advanceTimersRef.current.push(t);
-      }
-    };
-
-    const onSpeechDone = () => {
-      speechEnded = true;
-      maybeAdvance();
-    };
 
     setBurstMastery(result.newlyMastered);
     setBurstKey((k) => k + 1);
 
-    const praise = randomFinnishPraise();
+    // Pure musical Pok Pok feedback — zero spoken praise or speech-wait lag!
     if (result.newlyMastered) {
       playMasteryFanfare(result.profile.soundEnabled);
-      speakSequence([praise, 'Opit uuden tähden!'], result.profile.voiceEnabled, onSpeechDone);
       setCelebrationBanner({
         text: `★ ${currentSkill?.title ?? 'Uusi tähti'}!`,
         isMastery: true,
       });
     } else if (meta.mistakes === 0 && !result.wasSpamGuess) {
       playComboSuccess(result.profile.soundEnabled, nextConsecutiveCleanSolves);
-      speakText(praise, result.profile.voiceEnabled, 0.94, onSpeechDone);
-      setCelebrationBanner({ text: praise, isMastery: false });
+      setCelebrationBanner({ text: randomFinnishPraise(), isMastery: false });
     } else {
-      // Solved after error-correction: gentle encouraging confirmation without fanfare inflation
+      // Solved after error-correction: warm musical bloom without fanfare inflation
       playSuccess(result.profile.soundEnabled);
-      speakText(challenge.explanation, result.profile.voiceEnabled, 0.92, onSpeechDone);
       setCelebrationBanner({ text: challenge.explanation, isMastery: false });
     }
 
+    const advanceDelayMs = result.newlyMastered ? 1250 : 650;
     advanceTimersRef.current.push(
       window.setTimeout(() => {
-        minElapsed = true;
-        maybeAdvance();
-      }, minDelayMs)
+        clearAdvanceTimers();
+        setFlowCtx({
+          ...nextCtxBase,
+          focusSkillId: picked.nextFocusSkillId,
+          pendingRemediationSkillId: null,
+        });
+        setCurrentItem(picked.item);
+        setChallenge(nextChallenge);
+      }, advanceDelayMs)
     );
-    advanceTimersRef.current.push(window.setTimeout(commitNext, maxDelayMs));
   };
 
   return (
@@ -471,17 +446,19 @@ export const FlowView: React.FC<FlowViewProps> = ({
             <Lightbulb size={20} className="gold-text" />
           </button>
 
-          <button
-            type="button"
-            className="btn-speak-orb"
-            onClick={() => {
-              unlockAudio();
-              speakText(challenge.spokenPrompt ?? challenge.prompt, true, 0.88);
-            }}
-            aria-label="Kuuntele uudelleen"
-          >
-            <Volume2 size={22} />
-          </button>
+          {isReadingTask && (
+            <button
+              type="button"
+              className="btn-speak-orb"
+              onClick={() => {
+                unlockAudio();
+                speakText(challenge.spokenPrompt ?? challenge.prompt, true, 0.88);
+              }}
+              aria-label="Kuuntele uudelleen"
+            >
+              <Volume2 size={22} />
+            </button>
+          )}
         </div>
       </header>
 

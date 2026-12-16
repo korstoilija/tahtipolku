@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Map as MapIcon, Settings, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import {
+  playCompanionChirp,
+  playDomainChime,
   playPop,
   playTap,
-  PRAISE_PHRASES,
-  prefetchSpeech,
-  speakText,
+  playWoodTap,
+  setAmbientMusicEnabled,
   unlockAudio,
 } from '../audio/soundEngine';
 import { getSkillsByDomain, SKILL_MAP } from '../engine/curriculum';
@@ -24,6 +25,17 @@ export interface ChildHomeViewProps {
 }
 
 const COMPANION_AVATARS = ['🦊', '🦉', '🚀', '🐼', '🦁', '🐙', '🦄', '🌟'];
+
+const HOME_DIFFICULTY_OPTIONS: ReadonlyArray<{
+  value: -1 | 0 | 1;
+  icon: string;
+  label: string;
+  cls: string;
+}> = [
+  { value: -1, icon: '🌱', label: 'Helpompi', cls: 'bias-easy' },
+  { value: 0, icon: '⭐', label: 'Sopiva', cls: 'bias-auto' },
+  { value: 1, icon: '🔥', label: 'Haaste', cls: 'bias-hard' },
+];
 
 const SKY_W = 600;
 const SKY_H = 180;
@@ -104,9 +116,16 @@ export const ChildHomeView: React.FC<ChildHomeViewProps> = ({
     }
   });
   const [cornerHoldProgress, setCornerHoldProgress] = useState(0);
+  const [companionHopping, setCompanionHopping] = useState(false);
   const holdRafRef = useRef<number | null>(null);
   const holdStartRef = useRef<number | null>(null);
   const triggeredByHoldRef = useRef(false);
+  const hopTimerRef = useRef<number | null>(null);
+
+  const activeBias: -1 | 0 | 1 = profile.challengeBias ?? 0;
+  const activeBiasOption =
+    HOME_DIFFICULTY_OPTIONS.find((opt) => opt.value === activeBias) ??
+    HOME_DIFFICULTY_OPTIONS[1];
 
   const toggleMinimap = () => {
     unlockAudio();
@@ -191,20 +210,19 @@ export const ChildHomeView: React.FC<ChildHomeViewProps> = ({
     [profile.recentlyMasteredIds]
   );
 
-  // Pre-warm audio for domain switchers, visible frontier stones & praise phrases
+  // Keep the whisper-quiet Scandinavian ambient lullaby in sync with sound toggle
   useEffect(() => {
-    if (!profile.voiceEnabled) return;
-    const stoneTitles = rawStones
-      .map((s) => SKILL_MAP[s.skillId]?.title)
-      .filter((t): t is string => Boolean(t));
-    prefetchSpeech(['Matematiikka', 'Lukeminen', ...stoneTitles, ...PRAISE_PHRASES], true);
-  }, [rawStones, profile.voiceEnabled]);
+    setAmbientMusicEnabled(profile.soundEnabled);
+  }, [profile.soundEnabled]);
 
-  // Cleanup corner hold RAF on unmount
+  // Cleanup corner hold RAF & companion hop timer on unmount
   useEffect(() => {
     return () => {
       if (holdRafRef.current !== null) {
         cancelAnimationFrame(holdRafRef.current);
+      }
+      if (hopTimerRef.current !== null) {
+        window.clearTimeout(hopTimerRef.current);
       }
     };
   }, []);
@@ -238,11 +256,45 @@ export const ChildHomeView: React.FC<ChildHomeViewProps> = ({
     holdRafRef.current = requestAnimationFrame(tick);
   };
 
+  const triggerCompanionHop = () => {
+    if (hopTimerRef.current !== null) {
+      window.clearTimeout(hopTimerRef.current);
+    }
+    setCompanionHopping(false);
+    window.requestAnimationFrame(() => {
+      setCompanionHopping(true);
+      hopTimerRef.current = window.setTimeout(() => {
+        setCompanionHopping(false);
+        hopTimerRef.current = null;
+      }, 560);
+    });
+  };
+
+  const handleCompanionHeroTap = () => {
+    unlockAudio();
+    playCompanionChirp(profile.soundEnabled);
+    triggerCompanionHop();
+  };
+
+  const handleSelectDifficulty = (nextBias: -1 | 0 | 1) => {
+    unlockAudio();
+    if (nextBias === 1) {
+      playPop(profile.soundEnabled, 4);
+    } else {
+      playWoodTap(profile.soundEnabled, nextBias === -1 ? 1 : 3);
+    }
+    triggerCompanionHop();
+    if (nextBias !== activeBias) {
+      onUpdateProfile({ ...profile, challengeBias: nextBias });
+    }
+  };
+
   const handleSelectAvatar = (av: string) => {
     unlockAudio();
     playPop(profile.soundEnabled, 3);
     onUpdateProfile({ ...profile, avatar: av });
     setShowCompanionPicker(false);
+    triggerCompanionHop();
   };
 
   return (
@@ -296,8 +348,7 @@ export const ChildHomeView: React.FC<ChildHomeViewProps> = ({
             className={`domain-btn ${domain === 'reading' ? 'active' : ''}`}
             onClick={() => {
               unlockAudio();
-              playTap(profile.soundEnabled);
-              speakText('Lukeminen', profile.voiceEnabled, 0.92);
+              playDomainChime(profile.soundEnabled, 'reading');
               onChangeDomain('reading');
             }}
           >
@@ -308,8 +359,7 @@ export const ChildHomeView: React.FC<ChildHomeViewProps> = ({
             className={`domain-btn ${domain === 'math' ? 'active' : ''}`}
             onClick={() => {
               unlockAudio();
-              playTap(profile.soundEnabled);
-              speakText('Matematiikka', profile.voiceEnabled, 0.92);
+              playDomainChime(profile.soundEnabled, 'math');
               onChangeDomain('math');
             }}
           >
@@ -322,7 +372,7 @@ export const ChildHomeView: React.FC<ChildHomeViewProps> = ({
             aria-label="Sekoita lukeminen ja matematiikka"
             onClick={() => {
               unlockAudio();
-              playPop(profile.soundEnabled, 4);
+              playDomainChime(profile.soundEnabled, 'all');
               onStartMixedFlow();
             }}
           >
@@ -487,6 +537,56 @@ export const ChildHomeView: React.FC<ChildHomeViewProps> = ({
           </section>
         )}
 
+        {/* Expressive Living Companion Hero + Live Difficulty Dial */}
+        <section
+          className={`meadow-hero ${showMinimap ? 'is-compact' : ''}`}
+          aria-label="Kumppani ja vaikeustaso"
+        >
+          <button
+            type="button"
+            className={`companion-hero-btn ${companionHopping ? 'is-hopping' : ''}`}
+            onClick={handleCompanionHeroTap}
+            aria-label="Tervehdi kumppania"
+          >
+            <span className="companion-sunbeam" aria-hidden="true" />
+            <span className="companion-hero-avatar" aria-hidden="true">
+              {profile.avatar}
+            </span>
+            <span
+              className={`companion-hero-badge ${activeBiasOption.cls}`}
+              aria-hidden="true"
+            >
+              {activeBiasOption.icon}
+            </span>
+          </button>
+
+          <div
+            className="home-difficulty-dial"
+            role="group"
+            aria-label="Vaikeustaso"
+          >
+            {HOME_DIFFICULTY_OPTIONS.map((opt) => {
+              const isActive = activeBias === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  className={`home-dial-btn ${opt.cls} ${isActive ? 'is-active' : ''}`}
+                  onClick={() => handleSelectDifficulty(opt.value)}
+                  aria-pressed={isActive}
+                  aria-label={opt.label}
+                  title={opt.label}
+                >
+                  <span className="home-dial-icon" aria-hidden="true">
+                    {opt.icon}
+                  </span>
+                  <span className="home-dial-label">{opt.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
         {/* 3 Luminous Frontier Stepping Stones (1-tap straight into play!) */}
         <section
           className="child-stones-arc"
@@ -543,6 +643,24 @@ export const ChildHomeView: React.FC<ChildHomeViewProps> = ({
             );
           })}
         </section>
+
+        {/* 1-Tap Surprise Toy Play */}
+        <div className="home-surprise-row">
+          <button
+            type="button"
+            className="home-play-surprise-btn"
+            onClick={() => {
+              unlockAudio();
+              playDomainChime(profile.soundEnabled, 'all');
+              onStartMixedFlow();
+            }}
+          >
+            <span className="home-surprise-spark" aria-hidden="true">
+              ✨
+            </span>
+            <span className="home-surprise-text">Yllätysleikki</span>
+          </button>
+        </div>
       </main>
     </div>
   );
@@ -553,6 +671,7 @@ function updateAudioToggle(
   onUpdateProfile: (profile: LearnerProfile) => void
 ) {
   const nextEnabled = !profile.soundEnabled;
+  setAmbientMusicEnabled(nextEnabled);
   onUpdateProfile({
     ...profile,
     soundEnabled: nextEnabled,

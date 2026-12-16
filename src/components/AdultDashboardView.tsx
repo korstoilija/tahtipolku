@@ -317,7 +317,12 @@ export const AdultDashboardView: React.FC<AdultDashboardViewProps> = ({
           <div className="adult-profile-badge" title="Aktiivinen pelaaja">
             <span className="adult-profile-avatar">{activeProfile.avatar}</span>
             <div className="adult-profile-meta">
-              <strong>{activeProfile.name}</strong>
+              <div className="adult-profile-name-row">
+                <strong>{activeProfile.name}</strong>
+                <span className="adult-version-badge" title="Tähtipolku v13">
+                  v13
+                </span>
+              </div>
               <span>
                 {masteredCount} / {SKILLS.length} hallussa · ★ {activeProfile.totalStars}
               </span>

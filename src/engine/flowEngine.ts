@@ -211,14 +211,47 @@ function pickSupportiveModality(skillId: string): Modality {
   return 'recognize';
 }
 
+interface CausalToySpec {
+  skillId: string;
+  difficulty: 1 | 2 | 3;
+  scaffoldLevel: 0 | 1 | 2;
+  preferredModality: Modality;
+}
+
+const MATH_CAUSAL_TOYS: CausalToySpec[] = [
+  { skillId: 'm-patterns-func', difficulty: 1, scaffoldLevel: 1, preferredModality: 'manipulate' },
+  { skillId: 'm-skip-count', difficulty: 1, scaffoldLevel: 1, preferredModality: 'manipulate' },
+  { skillId: 'm-div-share', difficulty: 1, scaffoldLevel: 1, preferredModality: 'manipulate' },
+];
+
+const READING_CAUSAL_TOYS: CausalToySpec[] = [
+  { skillId: 'r-rhymes', difficulty: 1, scaffoldLevel: 1, preferredModality: 'blend' },
+  { skillId: 'r-short-vowels', difficulty: 1, scaffoldLevel: 1, preferredModality: 'manipulate' },
+  { skillId: 'r-syllables', difficulty: 1, scaffoldLevel: 1, preferredModality: 'manipulate' },
+];
+
 /**
- * Picks a surprise causal discovery modality:
- * - Reading -> 'blend' (invites Word Spinner!)
- * - Math -> 'manipulate' (invites Rule Machine!)
+ * Picks a rotating Surprise Causal Toy Discovery so even younger learners experience
+ * our best interactive toys (Rule Machine +2/+3, Skip Jump, Division Dealer,
+ * Word Spinner, Phoneme Stretch, Syllable Drum) during exciting surprise moments!
  */
-function pickSurpriseCausalModality(skillId: string): Modality {
-  const node = SKILL_MAP[skillId];
-  return node?.domain === 'reading' ? 'blend' : 'manipulate';
+function pickCausalToyDiscovery(
+  domain: 'math' | 'reading',
+  stepIndex: number,
+  recentSkillIds: string[],
+  activeFocus: string | null
+): CausalToySpec {
+  const pool = domain === 'math' ? MATH_CAUSAL_TOYS : READING_CAUSAL_TOYS;
+  const recentSet = new Set(recentSkillIds.slice(-3));
+  const startIdx = Math.floor(stepIndex / 4) % pool.length;
+
+  for (let offset = 0; offset < pool.length; offset++) {
+    const candidate = pool[(startIdx + offset) % pool.length];
+    if (candidate.skillId !== activeFocus && !recentSet.has(candidate.skillId)) {
+      return candidate;
+    }
+  }
+  return pool[startIdx];
 }
 
 function resolvePrimaryTargetSkillId(
@@ -389,15 +422,23 @@ export function pickNextFlowItem(
     return activeFocus ?? pickNextBestSkill(profile, anchorDomain, nowMs);
   };
 
+  const resolveSurpriseDomain = (): 'math' | 'reading' => {
+    if (ctx.domainFilter !== 'all') return ctx.domainFilter;
+    const lastId = ctx.recentSkillIds[ctx.recentSkillIds.length - 1];
+    const lastDomain = lastId ? SKILL_MAP[lastId]?.domain : undefined;
+    if (lastDomain) return lastDomain === 'math' ? 'reading' : 'math';
+    return ctx.stepIndex % 8 === 2 ? 'math' : 'reading';
+  };
+
   // 2.5. Entropy & Surprise Scheduling (Criticality / Edge-of-Chaos):
-  // - effectiveBias === 1 (🔥 Harder): inject role:'stretch', isSurprise:true (1 tier up) every 2nd step
-  //   with difficulty 3, scaffoldLevel 0, and most generative modality!
+  // - effectiveBias === 1 (🔥 Harder):
+  //   - Odd steps: inject 1-tier-up role:'stretch', isSurprise:true (diff 3, scaffold 0, generative modality)
+  //   - Step % 4 === 2 (steps 2, 6, 10...): showcase a Surprise Causal Toy Discovery
+  //     (Rule Machine +2/+3, Skip Jump, Division Dealer, Word Spinner, Phoneme Stretch, Syllable Drum)!
   // - effectiveBias === 0 (⭐ Auto) & stepIndex > 0 & cleanStreak >= 2:
-  //   inject an unpredictable Surprise Wonder Twist (isSurprise: true) on
-  //   (stepIndex % 5 === 2 || (cleanStreak >= 3 && stepIndex % 3 === 2)),
-  //   either pulling a 1-tier-up stretch skill OR rotating into a surprise causal discovery modality
-  //   ('blend' for word-spinner / 'manipulate' for rule-machine).
-  // - effectiveBias === -1 (🌱 Easier): NEVER inject stretch challenges!
+  //   - On stepIndex % 4 === 2, stepIndex % 5 === 2, or (cleanStreak >= 3 && stepIndex % 3 === 2):
+  //     either pull a 1-tier-up stretch skill OR showcase a Surprise Causal Toy Discovery!
+  // - effectiveBias === -1 (🌱 Easier): NEVER inject stretch or surprise challenges!
   if (effectiveBias === 1 && ctx.stepIndex % 2 === 1) {
     const anchorSkillId = resolveAnchorSkillId();
     const stretchId = pickStretchSkill(profile, ctx.domainFilter, anchorSkillId, ctx.recentSkillIds);
@@ -415,11 +456,30 @@ export function pickNextFlowItem(
         nextFocusSkillId: activeFocus,
       };
     }
+  } else if (effectiveBias === 1 && ctx.stepIndex > 0 && ctx.stepIndex % 4 === 2) {
+    const toy = pickCausalToyDiscovery(
+      resolveSurpriseDomain(),
+      ctx.stepIndex,
+      ctx.recentSkillIds,
+      activeFocus
+    );
+    return {
+      item: {
+        id: `flow-toy-${toy.skillId}-${ctx.stepIndex}-${Math.random().toString(36).slice(2, 5)}`,
+        skillId: toy.skillId,
+        role: 'stretch',
+        scaffoldLevel: toy.scaffoldLevel,
+        difficulty: toy.difficulty,
+        preferredModality: toy.preferredModality,
+        isSurprise: true,
+      },
+      nextFocusSkillId: activeFocus,
+    };
   } else if (
     effectiveBias === 0 &&
     ctx.stepIndex > 0 &&
     cleanStreak >= 2 &&
-    (ctx.stepIndex % 5 === 2 || (cleanStreak >= 3 && ctx.stepIndex % 3 === 2))
+    (ctx.stepIndex % 4 === 2 || ctx.stepIndex % 5 === 2 || (cleanStreak >= 3 && ctx.stepIndex % 3 === 2))
   ) {
     const preferStretch = cleanStreak >= 3 && ctx.stepIndex % 3 === 2;
     if (preferStretch) {
@@ -441,17 +501,21 @@ export function pickNextFlowItem(
       }
     }
 
-    // Surprise causal discovery twist ('blend' for word-spinner / 'manipulate' for rule-machine)
-    const surpriseTargetId = resolvePrimaryTargetSkillId(profile, ctx, activeFocus, nowMs);
-    const surpriseProg = profile.skills[surpriseTargetId];
+    // Surprise Causal Toy Discovery (Rule Machine / Skip Jump / Division Dealer / Word Spinner / Phoneme Stretch / Syllable Drum)
+    const toy = pickCausalToyDiscovery(
+      resolveSurpriseDomain(),
+      ctx.stepIndex,
+      ctx.recentSkillIds,
+      activeFocus
+    );
     return {
       item: {
-        id: `flow-sur-${surpriseTargetId}-${ctx.stepIndex}-${Math.random().toString(36).slice(2, 5)}`,
-        skillId: surpriseTargetId,
-        role: 'target',
-        scaffoldLevel: getRecommendedScaffoldLevel(surpriseProg, effectiveBias),
-        difficulty: Math.max(2, getRecommendedDifficulty(surpriseProg, effectiveBias)) as 1 | 2 | 3,
-        preferredModality: pickSurpriseCausalModality(surpriseTargetId),
+        id: `flow-sur-${toy.skillId}-${ctx.stepIndex}-${Math.random().toString(36).slice(2, 5)}`,
+        skillId: toy.skillId,
+        role: 'stretch',
+        scaffoldLevel: toy.scaffoldLevel,
+        difficulty: toy.difficulty,
+        preferredModality: toy.preferredModality,
         isSurprise: true,
       },
       nextFocusSkillId: activeFocus,
