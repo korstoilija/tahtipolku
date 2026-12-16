@@ -14,9 +14,10 @@ import type {
 import type { SolveMeta } from './MathManipulatives';
 import {
   ANIMALS,
+  type AnimalId,
   AnimalSprite,
   BerryToken,
-  pickAnimalSquad,
+  pickAnimalSquadWithLead,
 } from '../animals/AnimalCast';
 
 interface MathToyBaseProps {
@@ -24,6 +25,7 @@ interface MathToyBaseProps {
   scaffoldLevel?: ScaffoldLevel;
   voiceEnabled?: boolean;
   locked: boolean;
+  companionAnimal?: AnimalId;
   onSolve: (meta: SolveMeta) => void;
 }
 
@@ -32,7 +34,7 @@ interface MathToyBaseProps {
 // =========================================================================
 export const DivisionDealerView: React.FC<
   MathToyBaseProps & { challenge: DivisionDealerChallenge }
-> = ({ challenge, soundEnabled, locked, onSolve }) => {
+> = ({ challenge, companionAnimal = 'fox', soundEnabled, locked, onSolve }) => {
   const [counts, setCounts] = useState<number[]>(() =>
     Array.from({ length: challenge.divisor }, () => 0)
   );
@@ -129,7 +131,11 @@ export const DivisionDealerView: React.FC<
     evaluateCounts(nextCounts, mistakes);
   };
 
-  const animalSquad = pickAnimalSquad(challenge.id, challenge.divisor);
+  const animalSquad = pickAnimalSquadWithLead(
+    companionAnimal,
+    challenge.id,
+    challenge.divisor
+  );
 
   return (
     <div className="manipulative-stack dealer-stage">

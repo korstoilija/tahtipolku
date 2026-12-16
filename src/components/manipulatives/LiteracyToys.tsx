@@ -16,6 +16,7 @@ import type {
   SyllableSliceChallenge,
 } from '../../engine/types';
 import type { SolveMeta } from './MathManipulatives';
+import { illustrationForWordOrEmoji } from '../animals/AnimalCast';
 
 interface LiteracyToyBaseProps {
   soundEnabled: boolean;
@@ -153,7 +154,22 @@ export const PhonemeStretchView: React.FC<
         onClick={() => speakText(challenge.targetWord, voiceEnabled, 0.86)}
         aria-label={`Kuuntele kohdesana ${challenge.targetWord}`}
       >
-        <span className="huge-emoji">{challenge.targetEmoji}</span>
+        {(() => {
+          const illus = illustrationForWordOrEmoji(
+            challenge.targetWord,
+            challenge.targetEmoji
+          );
+          return illus ? (
+            <img
+              src={illus.src}
+              alt={illus.alt}
+              className="choice-illus-img is-large"
+              draggable={false}
+            />
+          ) : (
+            <span className="huge-emoji">{challenge.targetEmoji}</span>
+          );
+        })()}
         <Volume2 size={20} className="cyan-text" />
       </button>
 
@@ -308,14 +324,26 @@ export const SyllableDrumView: React.FC<
 
   return (
     <div className={`manipulative-stack drum-stage ${solved ? 'is-solved' : ''}`}>
-      {/* Word Emoji + Audio Replay */}
+      {/* Word Emoji / Illustration + Audio Replay */}
       <button
         type="button"
         className="picture-speaker-card drum-word-header"
         onClick={() => speakText(challenge.word, voiceEnabled, 0.86)}
         aria-label={`Kuuntele sana ${challenge.word}`}
       >
-        <span className="huge-emoji">{challenge.emoji}</span>
+        {(() => {
+          const illus = illustrationForWordOrEmoji(challenge.word, challenge.emoji);
+          return illus ? (
+            <img
+              src={illus.src}
+              alt={illus.alt}
+              className="choice-illus-img is-large"
+              draggable={false}
+            />
+          ) : (
+            <span className="huge-emoji">{challenge.emoji}</span>
+          );
+        })()}
         <Volume2 size={20} className="cyan-text" />
       </button>
 
@@ -473,14 +501,26 @@ export const SyllableSliceView: React.FC<
 
   return (
     <div className={`manipulative-stack slice-stage ${solved ? 'is-solved' : ''}`}>
-      {/* Target Emoji + Word Audio Replay */}
+      {/* Target Emoji / Illustration + Word Audio Replay */}
       <button
         type="button"
         className="picture-speaker-card slice-word-header"
         onClick={() => speakText(challenge.word, voiceEnabled, 0.86)}
         aria-label={`Kuuntele sana ${challenge.word}`}
       >
-        <span className="huge-emoji">{challenge.emoji}</span>
+        {(() => {
+          const illus = illustrationForWordOrEmoji(challenge.word, challenge.emoji);
+          return illus ? (
+            <img
+              src={illus.src}
+              alt={illus.alt}
+              className="choice-illus-img is-large"
+              draggable={false}
+            />
+          ) : (
+            <span className="huge-emoji">{challenge.emoji}</span>
+          );
+        })()}
         <Volume2 size={20} className="cyan-text" />
       </button>
 

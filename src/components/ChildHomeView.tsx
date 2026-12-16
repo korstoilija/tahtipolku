@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Map as MapIcon, Settings, Volume2, VolumeX } from 'lucide-react';
-import { playPop, playTap, unlockAudio } from '../audio/soundEngine';
+import { playPop, playSparkle, playTap, unlockAudio } from '../audio/soundEngine';
 import { getSkillsByDomain, SKILL_MAP } from '../engine/curriculum';
 import { getEffectiveNow, getSkillStatus } from '../engine/fireEngine';
 import { type ChildFrontierStone, getChildFrontierStones } from '../engine/scheduler';
@@ -13,8 +13,8 @@ import {
   animalImageUrl,
   AnimalSprite,
   BerryToken,
-  hashSeed,
 } from './animals/AnimalCast';
+import { getSkillActionCue, SkillPreview } from './SkillPreview';
 
 export interface ChildHomeViewProps {
   domain: Domain;
@@ -28,6 +28,26 @@ export interface ChildHomeViewProps {
 
 const HOLD_OPEN_MS = 1200;
 const MINIMAP_STORAGE_KEY = 'tahtipolku-show-minimap-v2';
+const MEADOW_FED_STORAGE_KEY = 'tahtipolku-meadow-fed-v1';
+
+function loadFedCountByAnimal(): Partial<Record<AnimalId, number>> {
+  try {
+    const raw = window.localStorage.getItem(MEADOW_FED_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    if (!parsed || typeof parsed !== 'object') return {};
+    const clean: Partial<Record<AnimalId, number>> = {};
+    for (const id of ANIMAL_ORDER) {
+      const val = parsed[id];
+      if (typeof val === 'number' && Number.isFinite(val) && val > 0) {
+        clean[id] = Math.floor(val);
+      }
+    }
+    return clean;
+  } catch {
+    return {};
+  }
+}
 
 const MAP_W = 640;
 const MAP_H = 190;
@@ -95,11 +115,15 @@ export const ChildHomeView: React.FC<ChildHomeViewProps> = ({
     }
   });
   const [pettedId, setPettedId] = useState<AnimalId | null>(null);
+  const [fedCountByAnimal, setFedCountByAnimal] = useState<Partial<Record<AnimalId, number>>>(() =>
+    loadFedCountByAnimal()
+  );
   const [cornerHoldProgress, setCornerHoldProgress] = useState(0);
   const holdRafRef = useRef<number | null>(null);
   const holdStartRef = useRef<number | null>(null);
   const triggeredByHoldRef = useRef(false);
   const petTimerRef = useRef<number | null>(null);
+  const petRafRef = useRef<number | null>(null);
 
   const activeBias: -1 | 0 | 1 = profile.challengeBias ?? 0;
   const activeAnimal = animalFromAvatar(profile.avatar);
@@ -160,24 +184,18 @@ export const ChildHomeView: React.FC<ChildHomeViewProps> = ({
     return [rec, ...sides];
   }, [rawStones]);
 
-  const cardAnimals = useMemo<AnimalId[]>(() => {
-    const pool = ANIMAL_ORDER.filter((a) => a !== activeAnimal);
-    const used = new Set<AnimalId>([activeAnimal]);
-    return arcStones.map((stone, idx) => {
-      if (stone.role === 'recommended') return activeAnimal;
-      let pick = pool[(hashSeed(stone.skillId) + idx) % pool.length];
-      if (used.has(pick)) {
-        pick = pool.find((a) => !used.has(a)) ?? pool[0];
-      }
-      used.add(pick);
-      return pick;
-    });
-  }, [arcStones, activeAnimal]);
+  const totalFedBerries = useMemo(
+    () => Object.values(fedCountByAnimal).reduce((sum, count) => sum + (count ?? 0), 0),
+    [fedCountByAnimal]
+  );
+
+  const availableBerries = Math.max(0, profile.totalStars - totalFedBerries);
 
   useEffect(() => {
     return () => {
       if (holdRafRef.current !== null) cancelAnimationFrame(holdRafRef.current);
       if (petTimerRef.current !== null) window.clearTimeout(petTimerRef.current);
+      if (petRafRef.current !== null) cancelAnimationFrame(petRafRef.current);
     };
   }, []);
 
@@ -224,16 +242,43 @@ export const ChildHomeView: React.FC<ChildHomeViewProps> = ({
     });
   };
 
+  const triggerFriendJoy = (id: AnimalId) => {
+    if (petTimerRef.current !== null) window.clearTimeout(petTimerRef.current);
+    if (petRafRef.current !== null) cancelAnimationFrame(petRafRef.current);
+    setPettedId(null);
+    petRafRef.current = requestAnimationFrame(() => {
+      setPettedId(id);
+      petTimerRef.current = window.setTimeout(() => setPettedId(null), 780);
+    });
+  };
+
   const handleSelectFriend = (id: AnimalId) => {
     unlockAudio();
     playPop(profile.soundEnabled, ANIMAL_ORDER.indexOf(id) + 1);
-    setPettedId(id);
-    if (petTimerRef.current !== null) window.clearTimeout(petTimerRef.current);
-    petTimerRef.current = window.setTimeout(() => setPettedId(null), 780);
+    triggerFriendJoy(id);
     const meta = ANIMALS[id];
     if (profile.avatar !== meta.emoji) {
       onUpdateProfile({ ...profile, avatar: meta.emoji });
     }
+  };
+
+  const handleFeedActiveFriend = () => {
+    if (availableBerries <= 0) return;
+    unlockAudio();
+    playSparkle(profile.soundEnabled);
+    setFedCountByAnimal((prev) => {
+      const next: Partial<Record<AnimalId, number>> = {
+        ...prev,
+        [activeAnimal]: (prev[activeAnimal] ?? 0) + 1,
+      };
+      try {
+        window.localStorage.setItem(MEADOW_FED_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+    triggerFriendJoy(activeAnimal);
   };
 
   const unlockedFriends = useMemo(
@@ -390,6 +435,7 @@ export const ChildHomeView: React.FC<ChildHomeViewProps> = ({
               {unlockedFriends.map((id) => {
                 const isSelected = id === activeAnimal;
                 const isPetted = pettedId === id;
+                const fedCount = fedCountByAnimal[id] ?? 0;
                 return (
                   <button
                     key={id}
@@ -397,16 +443,28 @@ export const ChildHomeView: React.FC<ChildHomeViewProps> = ({
                     className={`meadow-friend-btn ${isSelected ? 'is-selected' : ''} ${
                       isPetted ? 'is-petted' : ''
                     }`}
-                    aria-label={ANIMALS[id].name}
+                    aria-label={
+                      fedCount > 0
+                        ? `${ANIMALS[id].name}, ${fedCount} marjaa`
+                        : ANIMALS[id].name
+                    }
                     aria-pressed={isSelected}
                     onClick={() => handleSelectFriend(id)}
                   >
                     <AnimalSprite
                       id={id}
-                      size={isSelected ? 94 : 70}
+                      size={isSelected ? 90 : 68}
                       mood={isPetted ? 'happy' : 'idle'}
                       showHearts={isPetted}
                     />
+                    {fedCount > 0 && (
+                      <span
+                        className="meadow-heart-dots"
+                        aria-hidden="true"
+                      >
+                        {fedCount <= 3 ? '♥'.repeat(fedCount) : `♥ ${fedCount}`}
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -430,35 +488,48 @@ export const ChildHomeView: React.FC<ChildHomeViewProps> = ({
                 </div>
               )}
             </div>
+            {availableBerries > 0 && (
+              <div className="meadow-feed-bar">
+                <button
+                  type="button"
+                  className="meadow-feed-btn"
+                  onClick={handleFeedActiveFriend}
+                  aria-label={`Syötä ${ANIMALS[activeAnimal].name}, ${availableBerries} marjaa jäljellä`}
+                >
+                  <BerryToken size={18} />
+                  <span>
+                    Syötä {ANIMALS[activeAnimal].name} ({availableBerries})
+                  </span>
+                </button>
+              </div>
+            )}
             <div className="meadow-ground" aria-hidden="true" />
           </section>
         )}
 
         <section className="clean-cards-row" aria-label="Valitse tehtävä">
-          {arcStones.map((stone, idx) => {
+          {arcStones.map((stone) => {
             const skill = SKILL_MAP[stone.skillId];
             if (!skill) return null;
             const isPrimary = stone.role === 'recommended';
             const masteryPct = Math.round(Math.max(0, Math.min(1, stone.mastery)) * 100);
-            const cardAnimal: AnimalId = cardAnimals[idx] ?? activeAnimal;
+            const actionCue = getSkillActionCue(stone.skillId);
 
             return (
               <button
                 key={stone.skillId}
                 type="button"
                 className={`clean-skill-card storybook-card ${isPrimary ? 'is-primary' : ''}`}
-                aria-label={skill.title}
+                aria-label={`${skill.title} — ${actionCue}`}
                 onClick={() => {
                   unlockAudio();
                   playTap(profile.soundEnabled);
                   onStartSkill(stone.skillId, domain);
                 }}
               >
-                <div className="storybook-card-art" aria-hidden="true">
-                  <AnimalSprite id={cardAnimal} size={isPrimary ? 78 : 64} mood="idle" />
-                  <span className="storybook-card-badge">{skill.icon}</span>
-                </div>
+                <SkillPreview skillId={stone.skillId} />
                 <span className="clean-card-title">{skill.shortTitle}</span>
+                <span className="clean-card-cue">{actionCue}</span>
                 {masteryPct > 0 && (
                   <span className="clean-card-bar" aria-hidden="true">
                     <span

@@ -174,6 +174,12 @@ export const FlowView: React.FC<FlowViewProps> = ({
     (profile.skills[currentItem.skillId]?.mastery ?? 0) * 100
   );
   const activeBias: -1 | 0 | 1 = profile.challengeBias ?? 0;
+  const companionAnimal = animalFromAvatar(profile.avatar);
+  const hasStageAnimal =
+    challenge.kind === 'ten-frame' ||
+    challenge.kind === 'compare' ||
+    challenge.kind === 'division-dealer' ||
+    challenge.kind === 'skip-jump';
 
   const handleSelectChallengeBias = (nextBias: -1 | 0 | 1) => {
     unlockAudio();
@@ -411,17 +417,19 @@ export const FlowView: React.FC<FlowViewProps> = ({
 
       <main className={`quest-stage ${transitioning ? 'is-gliding' : ''}`}>
         <div key={challenge.id} className="flow-stage-card challenge-enter">
-          <div className="flow-prompt-row">
-            <AnimalSprite
-              id={animalFromAvatar(profile.avatar)}
-              size={62}
-              mood={transitioning ? 'happy' : 'idle'}
-              showHearts={transitioning}
-              onClick={() => {
-                unlockAudio();
-                playTap(profile.soundEnabled);
-              }}
-            />
+          <div className={`flow-prompt-row ${hasStageAnimal ? 'is-solo-prompt' : ''}`}>
+            {!hasStageAnimal && (
+              <AnimalSprite
+                id={companionAnimal}
+                size={62}
+                mood={transitioning ? 'happy' : 'idle'}
+                showHearts={transitioning}
+                onClick={() => {
+                  unlockAudio();
+                  playTap(profile.soundEnabled);
+                }}
+              />
+            )}
             <h2 className="quest-prompt">{challenge.prompt}</h2>
           </div>
 
@@ -448,6 +456,7 @@ export const FlowView: React.FC<FlowViewProps> = ({
           {challenge.kind === 'ten-frame' && (
             <TenFrameView
               challenge={challenge}
+              companionAnimal={companionAnimal}
               soundEnabled={profile.soundEnabled}
               scaffoldLevel={currentItem.scaffoldLevel}
               locked={transitioning}
@@ -457,6 +466,7 @@ export const FlowView: React.FC<FlowViewProps> = ({
           {challenge.kind === 'dot-subitize' && (
             <DotSubitizeView
               challenge={challenge}
+              companionAnimal={companionAnimal}
               soundEnabled={profile.soundEnabled}
               scaffoldLevel={currentItem.scaffoldLevel}
               locked={transitioning}
@@ -466,6 +476,7 @@ export const FlowView: React.FC<FlowViewProps> = ({
           {challenge.kind === 'compare' && (
             <CompareView
               challenge={challenge}
+              companionAnimal={companionAnimal}
               soundEnabled={profile.soundEnabled}
               scaffoldLevel={currentItem.scaffoldLevel}
               locked={transitioning}
@@ -583,6 +594,7 @@ export const FlowView: React.FC<FlowViewProps> = ({
           {challenge.kind === 'division-dealer' && (
             <DivisionDealerView
               challenge={challenge}
+              companionAnimal={companionAnimal}
               soundEnabled={profile.soundEnabled}
               voiceEnabled={profile.voiceEnabled}
               scaffoldLevel={currentItem.scaffoldLevel}

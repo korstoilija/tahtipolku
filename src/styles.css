@@ -7293,7 +7293,7 @@ body,
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: clamp(4px, 1.2vw, 12px);
 }
 
@@ -7302,10 +7302,12 @@ body,
   background: transparent;
   border: none;
   padding: 4px 5px;
-  border-radius: 999px;
+  border-radius: 18px;
   display: inline-flex;
-  align-items: flex-end;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
   cursor: pointer;
   box-shadow: none !important;
   transition: transform 0.16s ease, background 0.16s ease;
@@ -7521,14 +7523,19 @@ body,
     border-radius: 22px;
   }
 
+  .meadow-friends-row {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
   .meadow-friend-btn .animal-sprite {
-    width: 64px !important;
-    height: 64px !important;
+    width: 54px !important;
+    height: 54px !important;
   }
 
   .meadow-friend-btn.is-selected .animal-sprite {
-    width: 82px !important;
-    height: 82px !important;
+    width: 70px !important;
+    height: 70px !important;
   }
 
   .storybook-card {
@@ -7549,5 +7556,1144 @@ body,
   .flow-prompt-row .animal-sprite {
     width: 50px !important;
     height: 50px !important;
+  }
+}
+
+/* ============================================================================
+ * TÄHTIPOLKU v16 — Coherent Skill Previews, Action Cues & Reading Clarity
+ * Calm Scandinavian paper aesthetic: warm cream, crisp white, wood/sage/amber.
+ * ========================================================================== */
+
+.clean-card-cue {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #7c7163;
+  text-align: center;
+  line-height: 1.2;
+  margin-top: -6px;
+}
+
+/* ---------- Woodland Meadow Berry Picnic Bar & Hearts ---------- */
+.meadow-heart-dots {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid #f2cfd6;
+  color: #be123c;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 1.1;
+  white-space: nowrap;
+  margin-top: -2px;
+}
+
+.meadow-feed-bar {
+  position: relative;
+  z-index: 2;
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.meadow-feed-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 7px 16px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1.5px solid #c9dbbd;
+  color: #2f4b2c;
+  font-size: 0.86rem;
+  font-weight: 800;
+  box-shadow: 0 2px 8px rgba(47, 75, 44, 0.08) !important;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.16s ease, background 0.16s ease;
+}
+
+.meadow-feed-btn:hover {
+  border-color: #8cb37a;
+  background: #fffdf8;
+  transform: translateY(-1px);
+}
+
+.meadow-feed-btn:active {
+  transform: scale(0.96) !important;
+}
+
+.flow-prompt-row.is-solo-prompt .quest-prompt {
+  text-align: center;
+}
+
+/* ---------- Iconic <SkillPreview /> Mini-Diagrams (~68px tall) ---------- */
+.skill-preview {
+  width: 100%;
+  height: 68px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-shrink: 0;
+  user-select: none;
+  -webkit-user-select: none;
+  pointer-events: none;
+}
+
+/* Reading: Initial Sound (Kettu + K) */
+.sp-initial {
+  gap: 8px;
+}
+
+.sp-initial-word {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+  padding: 5px 9px 5px 6px;
+  border-radius: 12px;
+  background: #f9f6f0;
+  border: 1.5px solid #e4dccd;
+}
+
+.sp-letter-focus {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 28px;
+  border-radius: 8px;
+  background: #fef3c7;
+  border: 1.5px solid #f59e0b;
+  color: #92400e;
+  font-size: 1.05rem;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.sp-word-tail {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: #6b6156;
+  letter-spacing: -0.01em;
+}
+
+.sp-mini-animal {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 2px 4px rgba(62, 46, 30, 0.12));
+}
+
+/* Reading: Rhymes (kuu ♪ puu) */
+.sp-rhyme {
+  gap: 5px;
+}
+
+.sp-chip {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-width: 48px;
+  padding: 5px 7px;
+  border-radius: 12px;
+  background: #f9f6f0;
+  border: 1.5px solid #e4dccd;
+}
+
+.sp-chip-emoji {
+  font-size: 1.25rem;
+  line-height: 1.1;
+}
+
+.sp-chip-word {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #4a4138;
+  line-height: 1.1;
+}
+
+.sp-rhyme-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: #fef3c7;
+  border: 1.5px solid #f59e0b;
+  color: #b45309;
+  font-size: 0.8rem;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+
+/* Reading: Syllables & Syllable Split */
+.sp-syl-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+}
+
+.sp-syl-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.sp-syl-block {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 38px;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 10px;
+  background: #f9f6f0;
+  border: 1.5px solid #d9cfbe;
+  color: #26211c;
+  font-size: 0.88rem;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+}
+
+.sp-syl-sep {
+  font-size: 1.1rem;
+  font-weight: 900;
+  color: #0f766e;
+  line-height: 1;
+}
+
+.sp-syl-cut {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: #fef3c7;
+  border: 1.5px solid #f59e0b;
+  color: #b45309;
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.sp-rhythm-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sp-rhythm-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: #0f766e;
+  opacity: 0.82;
+}
+
+/* Reading: Letter Fan */
+.sp-letter-fan {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 54px;
+}
+
+.sp-fan-tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 42px;
+  border-radius: 11px;
+  background: #ffffff;
+  border: 1.5px solid #ded5c5;
+  color: #3a322a;
+  font-size: 1.05rem;
+  font-weight: 900;
+  box-shadow: 0 2px 6px rgba(38, 33, 28, 0.06);
+}
+
+.sp-fan-tile.is-left {
+  transform: translateX(6px) translateY(3px) rotate(-9deg);
+  background: #f9f6f0;
+  color: #6b6156;
+}
+
+.sp-fan-tile.is-center {
+  position: relative;
+  z-index: 2;
+  background: #fffdf8;
+  border-color: #d97706;
+  color: #92400e;
+  transform: translateY(-2px);
+}
+
+.sp-fan-tile.is-right {
+  transform: translateX(-6px) translateY(3px) rotate(9deg);
+  background: #f9f6f0;
+  color: #6b6156;
+}
+
+/* Reading: Short vs Long Phoneme Stretch */
+.sp-stretch-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.sp-stretch-bar {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.sp-stretch-bar.is-short {
+  background: #f5f0e6;
+  border: 1.5px solid #ddd3c2;
+  color: #574e44;
+  min-width: 44px;
+  justify-content: center;
+}
+
+.sp-stretch-bar.is-long {
+  background: #e6f4f1;
+  border: 1.5px solid #99d5cb;
+  color: #0f766e;
+  min-width: 82px;
+  justify-content: center;
+  letter-spacing: 0.04em;
+}
+
+.sp-stretch-em {
+  font-weight: 900;
+  color: #b45309;
+  margin: 0 1px;
+}
+
+/* Reading: Finger-Slide Glide Blend */
+.sp-glide {
+  gap: 4px;
+}
+
+.sp-glide-orb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 38px;
+  height: 36px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: #f9f6f0;
+  border: 1.5px solid #dcd2c1;
+  color: #26211c;
+  font-size: 0.86rem;
+  font-weight: 900;
+}
+
+.sp-glide-orb.is-accent {
+  background: #e6f4f1;
+  border-color: #7cc9bc;
+  color: #0f766e;
+}
+
+.sp-glide.is-compact .sp-glide-orb {
+  min-width: 30px;
+  height: 30px;
+  padding: 0 5px;
+  font-size: 0.72rem;
+}
+
+.sp-glide-arrow {
+  font-size: 0.82rem;
+  font-weight: 900;
+  color: #a69987;
+  line-height: 1;
+}
+
+/* Reading: Elkonin Word Builder Boxes */
+.sp-elkonin-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sp-elkonin-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 34px;
+  border-radius: 9px;
+  font-size: 0.92rem;
+  font-weight: 900;
+}
+
+.sp-elkonin-box.is-filled {
+  background: #f9f6f0;
+  border: 1.5px solid #d5cab7;
+  color: #26211c;
+}
+
+.sp-elkonin-box.is-empty {
+  background: #fffbeb;
+  border: 1.5px dashed #d97706;
+  color: #d97706;
+}
+
+/* Reading: Compound & Morpheme */
+.sp-compound,
+.sp-morpheme {
+  gap: 5px;
+}
+
+.sp-puzzle-piece {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: #f9f6f0;
+  border: 1.5px solid #e4dccd;
+  font-size: 1.3rem;
+}
+
+.sp-puzzle-piece.is-left {
+  background: #fffbeb;
+  border-color: #f0d7a0;
+}
+
+.sp-puzzle-piece.is-right {
+  background: #f1f7ed;
+  border-color: #c8ddbe;
+}
+
+.sp-op-sign {
+  font-size: 0.9rem;
+  font-weight: 900;
+  color: #8c7e6d;
+  line-height: 1;
+}
+
+.sp-morph-root {
+  padding: 5px 8px;
+  border-radius: 10px;
+  background: #f9f6f0;
+  border: 1.5px solid #dcd2c1;
+  color: #26211c;
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.sp-morph-end {
+  padding: 5px 8px;
+  border-radius: 10px;
+  background: #e6f4f1;
+  border: 1.5px solid #99d5cb;
+  color: #0f766e;
+  font-size: 0.8rem;
+  font-weight: 900;
+}
+
+/* Reading: Story Sentence */
+.sp-story-bubble {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 16px;
+  background: #f9f6f0;
+  border: 1.5px solid #e4dccd;
+}
+
+.sp-story-text {
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: #26211c;
+}
+
+/* Math: Subitize Berry Cluster */
+.sp-berry-cluster {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 6px 12px;
+  border-radius: 16px;
+  background: #f3f7ef;
+  border: 1.5px solid #d5e3cb;
+}
+
+.sp-berry-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+/* Math: 5-Frame & 10-Frame */
+.sp-frame {
+  gap: 6px;
+}
+
+.sp-five-frame {
+  display: grid;
+  grid-template-columns: repeat(5, 22px);
+  gap: 3px;
+  padding: 5px;
+  border-radius: 11px;
+  background: #f2ede3;
+  border: 1.5px solid #dfd6c6;
+}
+
+.sp-five-frame.is-ten {
+  grid-template-columns: repeat(5, 18px);
+  gap: 2px;
+  padding: 4px;
+}
+
+.sp-frame-slot {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: #ffffff;
+  border: 1px solid #e2d9c9;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.sp-five-frame.is-ten .sp-frame-slot {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+}
+
+.sp-frame-slot.is-empty {
+  background: #faf7f2;
+  border-style: dashed;
+  border-color: #d6cbb8;
+}
+
+.sp-frame-slot.is-crossed {
+  opacity: 0.48;
+  background: #fdf2f2;
+  border-color: #f3c4c4;
+}
+
+.sp-frame-slot.is-crossed::after {
+  content: '';
+  position: absolute;
+  width: 16px;
+  height: 2px;
+  background: #c2410c;
+  transform: rotate(-35deg);
+  border-radius: 99px;
+}
+
+.sp-frame-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #fef3c7;
+  border: 1.5px solid #f59e0b;
+  color: #92400e;
+  font-size: 0.78rem;
+  font-weight: 900;
+}
+
+/* Math: Compare Piles & Add */
+.sp-compare {
+  gap: 6px;
+}
+
+.sp-pile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 6px 7px;
+  border-radius: 12px;
+  background: #f5f8f1;
+  border: 1.5px solid #d9e5cf;
+}
+
+.sp-pile.is-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  gap: 2px;
+  padding: 4px 6px;
+}
+
+.sp-pile.is-tight {
+  gap: 2px;
+  padding: 5px 6px;
+}
+
+.sp-compare-sep {
+  font-size: 1rem;
+  font-weight: 900;
+  color: #0f766e;
+}
+
+/* Math: Frog Stepping Stones & Number Line */
+.sp-stone-track {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding-top: 10px;
+}
+
+.sp-stone {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #f3f7ef;
+  border: 1.5px solid #c9dbbd;
+  color: #2f4b2c;
+  font-size: 0.78rem;
+  font-weight: 900;
+}
+
+.sp-stone.is-frog {
+  background: #e6f4f1;
+  border-color: #7cc9bc;
+  color: #0f766e;
+}
+
+.sp-stone.is-target {
+  background: #fffbeb;
+  border: 1.5px dashed #d97706;
+  color: #b45309;
+}
+
+.sp-stone.is-accent {
+  background: #fef3c7;
+  border-color: #f59e0b;
+  color: #92400e;
+}
+
+.sp-stone.is-frost {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #1d4ed8;
+}
+
+.sp-stone-arrow {
+  font-size: 0.75rem;
+  font-weight: 900;
+  color: #9b8e7d;
+}
+
+.sp-frog-perch {
+  position: absolute;
+  top: -21px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 3px rgba(38, 33, 28, 0.14));
+}
+
+/* Math: Place Value (Ten Rods & Unit Cubes) */
+.sp-pv-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sp-ten-rod {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 48px;
+  border-radius: 7px;
+  background: #e6f4f1;
+  border: 1.5px solid #0f766e;
+  color: #0f766e;
+  font-size: 0.68rem;
+  font-weight: 900;
+}
+
+.sp-unit-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.sp-unit-cube {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: #fef3c7;
+  border: 1.5px solid #d97706;
+}
+
+/* Math: Equations & Missing Addend */
+.sp-eq-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sp-eq-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 28px;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: #f9f6f0;
+  border: 1.5px solid #ded5c5;
+  color: #26211c;
+  font-size: 0.84rem;
+  font-weight: 900;
+}
+
+.sp-eq-mystery {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 28px;
+  border-radius: 8px;
+  background: #fffbeb;
+  border: 1.5px dashed #d97706;
+  color: #b45309;
+  font-size: 0.88rem;
+  font-weight: 900;
+}
+
+.sp-eq-group {
+  padding: 4px 7px;
+  border-radius: 9px;
+  background: #e6f4f1;
+  border: 1.5px solid #99d5cb;
+  color: #0f766e;
+  font-size: 0.78rem;
+  font-weight: 900;
+}
+
+/* Math: Arrays & Multiplication */
+.sp-array {
+  gap: 7px;
+}
+
+.sp-array-grid {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  gap: 3px;
+  padding: 5px 7px;
+  border-radius: 12px;
+  background: #f5f8f1;
+  border: 1.5px solid #d9e5cf;
+}
+
+.sp-array-tag {
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: #fef3c7;
+  border: 1.5px solid #f59e0b;
+  color: #92400e;
+  font-size: 0.75rem;
+  font-weight: 900;
+}
+
+/* Math: Fair Division Bowls */
+.sp-share {
+  gap: 7px;
+}
+
+.sp-bowl {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 6px 8px;
+  border-radius: 10px 10px 16px 16px;
+  background: #f9f6f0;
+  border: 1.5px solid #d8cebd;
+}
+
+.sp-share-div {
+  width: 1.5px;
+  height: 28px;
+  border-radius: 99px;
+  background: #d8cebd;
+}
+
+/* Math: Fractions */
+.sp-fraction {
+  gap: 8px;
+}
+
+.sp-frac-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.sp-frac-bar {
+  display: flex;
+  width: 72px;
+  height: 18px;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1.5px solid #c9bca7;
+  background: #f9f6f0;
+}
+
+.sp-frac-seg {
+  flex: 1;
+  border-right: 1px solid #d6cbb8;
+}
+
+.sp-frac-seg:last-child {
+  border-right: none;
+}
+
+.sp-frac-seg.is-filled {
+  background: #0f766e;
+  opacity: 0.85;
+}
+
+.sp-frac-label {
+  font-size: 1.1rem;
+  font-weight: 900;
+  color: #0f766e;
+}
+
+/* Math: Balance Scale */
+.sp-balance-rig {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.sp-balance-beam {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: 10px;
+  background: #f9f6f0;
+  border: 1.5px solid #dcd2c1;
+}
+
+.sp-balance-pan {
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: #ffffff;
+  border: 1px solid #e4dccd;
+  font-size: 0.76rem;
+  font-weight: 900;
+  color: #26211c;
+}
+
+.sp-balance-pan.is-left {
+  color: #0f766e;
+  border-color: #b5dfd7;
+}
+
+.sp-balance-eq {
+  font-size: 0.8rem;
+  font-weight: 900;
+  color: #8c7e6d;
+}
+
+.sp-balance-fulcrum {
+  width: 0;
+  height: 0;
+  border-left: 7px solid transparent;
+  border-right: 7px solid transparent;
+  border-bottom: 9px solid #c9bca7;
+}
+
+/* Math: Function / Rule Machine */
+.sp-machine {
+  gap: 5px;
+}
+
+.sp-machine-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 28px;
+  border-radius: 8px;
+  background: #f9f6f0;
+  border: 1.5px solid #ded5c5;
+  color: #26211c;
+  font-size: 0.84rem;
+  font-weight: 900;
+}
+
+.sp-machine-num.is-out {
+  background: #e6f4f1;
+  border-color: #99d5cb;
+  color: #0f766e;
+}
+
+.sp-machine-gear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  background: #fef3c7;
+  border: 1.5px solid #f59e0b;
+  color: #92400e;
+  font-size: 0.95rem;
+}
+
+.sp-fallback-badge {
+  font-size: 2rem;
+  line-height: 1;
+}
+
+/* ---------- Part A: Visual Clarity Badges for 4yo Reading Tasks ---------- */
+.visual-badge-stage {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: nowrap;
+}
+
+.visual-badge-card.is-rhyme-card,
+.visual-badge-card.is-initial-card {
+  position: relative;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 20px;
+  border-radius: 26px;
+  background: #ffffff;
+  border: 2px solid #e4dccd;
+  box-shadow: 0 3px 12px rgba(38, 33, 28, 0.06);
+}
+
+.visual-badge-card.is-rhyme-card {
+  border-color: #f0d599;
+  background: #fffdf8;
+}
+
+.visual-badge-card.is-initial-card {
+  border-color: #b7dfd8;
+  background: #fafefd;
+}
+
+.reading-cue-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  font-size: 1.25rem;
+  flex-shrink: 0;
+}
+
+.reading-cue-pill.is-rhyme {
+  background: #fef3c7;
+  border: 1.5px solid #f59e0b;
+}
+
+.reading-cue-pill.is-initial {
+  background: #e6f4f1;
+  border: 1.5px solid #99d5cb;
+}
+
+.visual-badge-media {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.visual-badge-initial-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.visual-badge-emoji {
+  font-size: clamp(2.6rem, 6vw, 3.4rem);
+  line-height: 1;
+}
+
+.initial-letter-affordance {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 52px;
+  height: 56px;
+  padding: 0 12px;
+  border-radius: 16px;
+  background: #fef3c7;
+  border: 2px solid #d97706;
+  color: #92400e;
+  font-size: clamp(1.9rem, 4.5vw, 2.5rem);
+  font-weight: 900;
+  line-height: 1;
+}
+
+.visual-badge-speaker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: #f2ede3;
+  color: #0f766e;
+  flex-shrink: 0;
+}
+
+.reading-match-bridge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 14px;
+  border-radius: 999px;
+  background: #f9f6f0;
+  border: 1.5px dashed #d6cbb8;
+  color: #6b6156;
+  font-weight: 900;
+}
+
+.reading-match-bridge.is-rhyme {
+  background: #fffbeb;
+  border-color: #e8c473;
+  color: #b45309;
+}
+
+.reading-match-bridge.is-initial {
+  background: #f1faf8;
+  border-color: #99d5cb;
+  color: #0f766e;
+}
+
+.reading-bridge-icon {
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+.reading-bridge-arrow {
+  font-size: 1.05rem;
+  opacity: 0.78;
+}
+
+.reading-bridge-mystery {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1.5px solid currentColor;
+  font-size: 1.05rem;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.slide-orb-arrow {
+  position: relative;
+  z-index: 2;
+  font-size: 1.15rem;
+  font-weight: 900;
+  color: #a69987;
+  pointer-events: none;
+  flex-shrink: 0;
+}
+
+@media (max-width: 600px) {
+  .skill-preview {
+    height: 54px;
+    transform: scale(0.84);
+    transform-origin: center center;
+  }
+
+  .clean-card-cue {
+    font-size: 0.68rem;
+    margin-top: -4px;
+  }
+
+  .visual-badge-stage {
+    gap: 8px;
+  }
+
+  .visual-badge-card.is-rhyme-card,
+  .visual-badge-card.is-initial-card {
+    padding: 10px 14px;
+    gap: 8px;
+    border-radius: 20px;
+  }
+
+  .reading-cue-pill {
+    width: 32px;
+    height: 32px;
+    font-size: 1.05rem;
+  }
+
+  .initial-letter-affordance {
+    min-width: 42px;
+    height: 46px;
+    border-radius: 13px;
+    font-size: 1.65rem;
+  }
+
+  .reading-match-bridge {
+    padding: 7px 10px;
+    gap: 4px;
+  }
+
+  .reading-bridge-mystery {
+    min-width: 26px;
+    height: 26px;
+    font-size: 0.92rem;
+  }
+
+  .meadow-feed-bar {
+    margin-top: 8px;
+  }
+
+  .meadow-feed-btn {
+    padding: 6px 13px;
+    font-size: 0.8rem;
   }
 }

@@ -95,6 +95,26 @@ export function pickAnimalSquad(seed: string, count: number): AnimalId[] {
   return Array.from({ length: count }, (_, i) => ANIMAL_ORDER[(start + i) % ANIMAL_ORDER.length]);
 }
 
+export function pickOtherAnimal(exclude: AnimalId, seed: string): AnimalId {
+  const pool = ANIMAL_ORDER.filter((id) => id !== exclude);
+  return pool[hashSeed(seed) % pool.length];
+}
+
+export function pickAnimalSquadWithLead(
+  lead: AnimalId,
+  seed: string,
+  count: number
+): AnimalId[] {
+  if (count <= 0) return [];
+  const pool = ANIMAL_ORDER.filter((id) => id !== lead);
+  const start = hashSeed(seed) % pool.length;
+  const rest = Array.from(
+    { length: count - 1 },
+    (_, i) => pool[(start + i) % pool.length]
+  );
+  return [lead, ...rest];
+}
+
 /**
  * Matches a Finnish word or emoji to one of our illustrated woodland characters or berry,
  * so reading games upgrade from plain emojis to hand-painted picture-book illustrations.

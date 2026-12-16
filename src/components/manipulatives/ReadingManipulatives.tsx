@@ -173,12 +173,18 @@ export const PhonicsBlendView: React.FC<BaseProps & { challenge: PhonicsBlendCha
       >
         <div className="slide-track-rail" />
         {challenge.tiles.map((t, idx) => (
-          <div
-            key={`${t.grapheme}-${idx}`}
-            className={`slide-orb ${litIdx >= idx || fused ? 'is-lit' : ''}`}
-          >
-            {t.grapheme}
-          </div>
+          <React.Fragment key={`${t.grapheme}-${idx}`}>
+            <div
+              className={`slide-orb ${litIdx >= idx || fused ? 'is-lit' : ''}`}
+            >
+              {t.grapheme}
+            </div>
+            {idx < challenge.tiles.length - 1 && !fused && (
+              <span className="slide-orb-arrow" aria-hidden="true">
+                →
+              </span>
+            )}
+          </React.Fragment>
         ))}
         <button
           type="button"
@@ -549,24 +555,137 @@ export const ChoiceView: React.FC<
     Boolean(challenge.visualArray) &&
     (scaffoldLevel === 2 || (canLaserSplit && scaffoldLevel >= 1) || wrongIds.size > 0);
 
+  const isRhyme = challenge.skillId === 'r-rhymes' || challenge.skillId === 'r-rhyme';
+  const isInitialSound =
+    challenge.skillId === 'r-first-sound' || challenge.skillId === 'r-initial';
+
+  const initialTokens =
+    isInitialSound && challenge.visualBadge
+      ? challenge.visualBadge.trim().split(/\s+/)
+      : [];
+  const initialEmoji = initialTokens[0] ?? challenge.visualBadge ?? '';
+  const initialLetter =
+    initialTokens.length > 1 ? initialTokens.slice(1).join(' ') : '';
+  const badgeIllus = challenge.visualBadge
+    ? illustrationForWordOrEmoji(
+        challenge.audioWord,
+        isInitialSound ? initialEmoji : challenge.visualBadge
+      )
+    : null;
+
+  const handleBadgeAudio = () => {
+    if (challenge.audioWord) {
+      speakText(challenge.audioWord, voiceEnabled, 0.85);
+    } else if (challenge.spokenPrompt) {
+      speakText(challenge.spokenPrompt, voiceEnabled, 0.88);
+    }
+  };
+
   return (
     <div className="manipulative-stack">
-      {challenge.visualBadge && (
-        <button
-          type="button"
-          className="visual-badge-card"
-          onClick={() => {
-            if (challenge.audioWord) {
-              speakText(challenge.audioWord, voiceEnabled, 0.85);
-            } else if (challenge.spokenPrompt) {
-              speakText(challenge.spokenPrompt, voiceEnabled, 0.88);
-            }
-          }}
-        >
-          <div className="visual-badge-main">{challenge.visualBadge}</div>
-          {challenge.audioWord && <Volume2 size={20} className="cyan-text" />}
-        </button>
-      )}
+      {challenge.visualBadge &&
+        (isRhyme ? (
+          <div className="visual-badge-stage is-rhyme">
+            <button
+              type="button"
+              className="visual-badge-card is-rhyme-card"
+              onClick={handleBadgeAudio}
+              aria-label={
+                challenge.audioWord
+                  ? `Kuuntele sana ${challenge.audioWord}`
+                  : 'Kuuntele riimi'
+              }
+            >
+              <span className="reading-cue-pill is-rhyme" aria-hidden="true">
+                🎶
+              </span>
+              <div className="visual-badge-media">
+                {badgeIllus ? (
+                  <img
+                    src={badgeIllus.src}
+                    alt={badgeIllus.alt}
+                    className="choice-illus-img is-large"
+                    draggable={false}
+                  />
+                ) : (
+                  <div className="visual-badge-main">{challenge.visualBadge}</div>
+                )}
+              </div>
+              {challenge.audioWord && (
+                <span className="visual-badge-speaker" aria-hidden="true">
+                  <Volume2 size={18} />
+                </span>
+              )}
+            </button>
+            <div className="reading-match-bridge is-rhyme" aria-hidden="true">
+              <span className="reading-bridge-icon">🎶</span>
+              <span className="reading-bridge-arrow">↔</span>
+              <span className="reading-bridge-mystery">?</span>
+            </div>
+          </div>
+        ) : isInitialSound ? (
+          <div className="visual-badge-stage is-initial">
+            <button
+              type="button"
+              className="visual-badge-card is-initial-card"
+              onClick={handleBadgeAudio}
+              aria-label={
+                challenge.audioWord
+                  ? `Kuuntele sana ${challenge.audioWord}`
+                  : 'Kuuntele alkuäänne'
+              }
+            >
+              <span className="reading-cue-pill is-initial" aria-hidden="true">
+                🔊
+              </span>
+              <div className="visual-badge-initial-row">
+                <div className="visual-badge-media">
+                  {badgeIllus ? (
+                    <img
+                      src={badgeIllus.src}
+                      alt={badgeIllus.alt}
+                      className="choice-illus-img"
+                      draggable={false}
+                    />
+                  ) : (
+                    <span className="visual-badge-emoji" aria-hidden="true">
+                      {initialEmoji}
+                    </span>
+                  )}
+                </div>
+                {initialLetter && (
+                  <span className="initial-letter-affordance" aria-hidden="true">
+                    {initialLetter}
+                  </span>
+                )}
+              </div>
+            </button>
+            <div className="reading-match-bridge is-initial" aria-hidden="true">
+              <span className="reading-bridge-arrow">→</span>
+              <span className="reading-bridge-mystery">
+                {initialLetter ? `${initialLetter}…` : '?'}
+              </span>
+            </div>
+          </div>
+        ) : (
+          <button
+            type="button"
+            className="visual-badge-card"
+            onClick={handleBadgeAudio}
+          >
+            {badgeIllus ? (
+              <img
+                src={badgeIllus.src}
+                alt={badgeIllus.alt}
+                className="choice-illus-img is-large"
+                draggable={false}
+              />
+            ) : (
+              <div className="visual-badge-main">{challenge.visualBadge}</div>
+            )}
+            {challenge.audioWord && <Volume2 size={20} className="cyan-text" />}
+          </button>
+        ))}
 
       {/* Conceptual Multiplication / Division Visual Array (Tap rows to skip-count, or Laser-Split 5 + rest!) */}
       {showVisualArray && challenge.visualArray && (

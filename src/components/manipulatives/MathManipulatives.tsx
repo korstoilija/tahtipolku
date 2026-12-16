@@ -2,11 +2,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Eye, RotateCcw } from 'lucide-react';
 import { playBundleChime, playGentleNudge, playPop, playTap } from '../../audio/soundEngine';
 import {
+  type AnimalId,
   AnimalSprite,
   BerryToken,
-  hashSeed,
-  pickAnimalForSeed,
-  pickAnimalPair,
+  pickOtherAnimal,
 } from '../animals/AnimalCast';
 import type {
   ArrayBuilderChallenge,
@@ -30,6 +29,7 @@ interface BaseProps {
   soundEnabled: boolean;
   scaffoldLevel: ScaffoldLevel;
   locked: boolean;
+  companionAnimal?: AnimalId;
   /** Called automatically the instant the child solves the manipulative (0 extra Check/Continue clicks!) */
   onSolve: (meta: SolveMeta) => void;
 }
@@ -182,6 +182,7 @@ export const CuisenaireBarView: React.FC<BaseProps & { challenge: CuisenaireChal
 // =========================================================================
 export const TenFrameView: React.FC<BaseProps & { challenge: TenFrameChallenge }> = ({
   challenge,
+  companionAnimal = 'fox',
   soundEnabled,
   locked,
   onSolve,
@@ -201,7 +202,7 @@ export const TenFrameView: React.FC<BaseProps & { challenge: TenFrameChallenge }
 
   const total = challenge.initialCount + added;
   const maxAdd = challenge.frameSize - challenge.initialCount;
-  const friendId = pickAnimalForSeed(challenge.id);
+  const friendId: AnimalId = companionAnimal;
   const isFed = total === challenge.targetTotal;
 
   const handleCellTap = (slotIndex: number) => {
@@ -325,9 +326,6 @@ export const DotSubitizeView: React.FC<BaseProps & { challenge: DotSubitizeChall
     }
   };
 
-  const subitizeAnimal = pickAnimalForSeed(challenge.id);
-  const useBerries = hashSeed(challenge.id) % 3 === 0;
-
   return (
     <div className="manipulative-stack">
       <div className={`dot-card storybook-dot-card ${correctHit ? 'is-win' : ''}`}>
@@ -338,15 +336,7 @@ export const DotSubitizeView: React.FC<BaseProps & { challenge: DotSubitizeChall
               className={`subitize-dot is-illustrated ${correctHit ? 'is-hop' : ''}`}
               style={{ left: `${d.x}%`, top: `${d.y}%` }}
             >
-              {useBerries ? (
-                <BerryToken size={46} />
-              ) : (
-                <AnimalSprite
-                  id={subitizeAnimal}
-                  size={54}
-                  mood={correctHit ? 'happy' : 'idle'}
-                />
-              )}
+              <BerryToken size={48} />
             </div>
           ))
         ) : (
@@ -391,6 +381,7 @@ export const DotSubitizeView: React.FC<BaseProps & { challenge: DotSubitizeChall
 // =========================================================================
 export const CompareView: React.FC<BaseProps & { challenge: CompareQuantityChallenge }> = ({
   challenge,
+  companionAnimal = 'fox',
   soundEnabled,
   locked,
   onSolve,
@@ -414,7 +405,8 @@ export const CompareView: React.FC<BaseProps & { challenge: CompareQuantityChall
     }
   };
 
-  const [leftAnimal, rightAnimal] = pickAnimalPair(challenge.id);
+  const leftAnimal: AnimalId = companionAnimal;
+  const rightAnimal: AnimalId = pickOtherAnimal(companionAnimal, challenge.id);
 
   const renderSideButton = (
     side: 'left' | 'right',
